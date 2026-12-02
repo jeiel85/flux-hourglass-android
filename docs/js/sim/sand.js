@@ -138,8 +138,7 @@ export class SandSim {
     const radius = 1.5 + 0.85 * settings.size;
     const hasLines = lines && lines.count > 0;
     // Downhill in the gravity frame: sideways pull tips the "level" line.
-    // (The app adds this bias with the opposite sign, sending grains
-    // against the tilt; the port slides them with it.)
+    // (Same as the Android ParticleSystem since the #3 fix.)
     const slideBias = gx * 0.55 * u;
     const slideMin = 0.6 * u;
     for (let i = 0; i < this.count; ) {
@@ -196,8 +195,8 @@ export class SandSim {
     // measured against the tilted gravity, so the surface settles
     // perpendicular to gravity (within repose) instead of screen-flat. The
     // thresholds may go negative under strong tilt — that is sand flowing
-    // "uphill" on screen, i.e. downhill for real. (The app clamps them at
-    // zero, which only ever flattens the heap.)
+    // "uphill" on screen, i.e. downhill for real. (The Android app clamped
+    // them at zero before #3, which only ever flattened the heap.)
     const biasX = gx * 0.55;
     // More passes when each grain adds a lot of height (short timers), so the
     // heap still relaxes into a mound instead of towering into a spike.
