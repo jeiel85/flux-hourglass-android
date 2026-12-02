@@ -100,6 +100,18 @@ class SandTiltPhysicsTest {
     }
 
     @Test
+    fun tiltingAFullHeapDoesNotDestroySand() {
+        val s = sim()
+        // At 99.9 % remaining the baseline catch-up is off, and grains landing
+        // on a full heap cannot add height, so only the slump pass can change
+        // the total: any loss would be sand it destroyed.
+        s.heights.fill(height)
+        val massBefore = s.heights.sum()
+        s.step(remaining = 0.999f, gx = 6f, totalMillis = 600_000L, frames = 120)
+        assertEquals("a full heap keeps its sand under tilt", massBefore, s.heights.sum(), massBefore * 1e-4f)
+    }
+
+    @Test
     fun aLevelHeapStaysLevelWithoutTilt() {
         val s = sim()
         s.heights.fill(height * 0.4f)

@@ -2756,7 +2756,13 @@ class ParticleSystem(
                 if (idx > 0) {
                     val leftDiff = heights[idx] - heights[idx - 1]
                     if (leftDiff > leftThreshold) {
-                        val actual = min((leftDiff - leftThreshold) * 0.45f, heights[idx])
+                        // Capped by the receiving column's headroom too: with a
+                        // negative threshold a full column would otherwise
+                        // "receive" sand that the clamp then destroys.
+                        val actual = min(
+                            min((leftDiff - leftThreshold) * 0.45f, heights[idx]),
+                            h - heights[idx - 1]
+                        )
                         if (actual > 0f) {
                             heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
                             heights[idx - 1] = (heights[idx - 1] + actual).coerceIn(0f, h)
@@ -2768,7 +2774,10 @@ class ParticleSystem(
                 if (idx < numCols - 1) {
                     val rightDiff = heights[idx] - heights[idx + 1]
                     if (rightDiff > rightThreshold) {
-                        val actual = min((rightDiff - rightThreshold) * 0.45f, heights[idx])
+                        val actual = min(
+                            min((rightDiff - rightThreshold) * 0.45f, heights[idx]),
+                            h - heights[idx + 1]
+                        )
                         if (actual > 0f) {
                             heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
                             heights[idx + 1] = (heights[idx + 1] + actual).coerceIn(0f, h)
