@@ -103,6 +103,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -2540,8 +2541,13 @@ fun FireRunningScreen(
 // Particles are spawned near the top center; gravityX bends their path so
 // tilting the phone makes the stream lean to one side. The pile uses a
 // per-column height array and slumps under a slope threshold biased by
-// gravityX so the heap immediately reacts when the device is tilted.
-class ParticleSystem(val maxParticles: Int = 4800) {
+// gravityX, so under tilt the heap pours toward the lower edge and its
+// surface settles perpendicular to gravity instead of screen-level.
+// `random` is injectable so tests can run the simulation deterministically.
+class ParticleSystem(
+    val maxParticles: Int = 4800,
+    private val random: Random = Random.Default
+) {
     val px = FloatArray(maxParticles)
     val py = FloatArray(maxParticles)
     val pvx = FloatArray(maxParticles)
@@ -2633,11 +2639,11 @@ class ParticleSystem(val maxParticles: Int = 4800) {
                 for (i in 0 until maxParticles) {
                     if (!pActive[i]) {
                         pActive[i] = true
-                        px[i] = centerX + tiltSpawnBias + (Random.nextFloat() - 0.5f) * 2f * jitter
-                        py[i] = -2f - Random.nextFloat() * 6f
-                        pvx[i] = (Random.nextFloat() - 0.5f) * 20f
-                        pvy[i] = 320f + Random.nextFloat() * 60f
-                        pAlpha[i] = 0.78f + Random.nextFloat() * 0.22f
+                        px[i] = centerX + tiltSpawnBias + (random.nextFloat() - 0.5f) * 2f * jitter
+                        py[i] = -2f - random.nextFloat() * 6f
+                        pvx[i] = (random.nextFloat() - 0.5f) * 20f
+                        pvy[i] = 320f + random.nextFloat() * 60f
+                        pAlpha[i] = 0.78f + random.nextFloat() * 0.22f
                         spawned++
                         if (spawned >= toSpawn) break
                     }
@@ -2675,8 +2681,20 @@ class ParticleSystem(val maxParticles: Int = 4800) {
                 pvy[i] = updated[3]
             }
 
-            // Particles that fly off the side just despawn
-            if (px[i] < -8f || px[i] > w + 8f) {
+            // Side walls: under strong tilt the stream reaches the low edge.
+            // Grains slide down the wall and pile against it instead of
+            // vanishing (which left the baseline catch-up to refill the
+            // heap evenly, so the tilt barely showed in its shape).
+            if (px[i] < 0f) {
+                px[i] = 0f
+                pvx[i] = -pvx[i] * 0.3f
+            } else if (px[i] > w) {
+                px[i] = w
+                pvx[i] = -pvx[i] * 0.3f
+            }
+            // Gravity pointing up the screen (phone upside down) or a
+            // bounce off a drawn line can send a grain away for good.
+            if (py[i] < -h * 0.5f) {
                 pActive[i] = false
                 continue
             }
@@ -2685,6 +2703,7 @@ class ParticleSystem(val maxParticles: Int = 4800) {
             val pileSurfaceY = h - heights[col]
 
             if (py[i] >= pileSurfaceY || py[i] >= h - 1f) {
+                val slideBias = safeGravityX * 0.55f
                 // Slide along the slope a few steps toward the lower neighbour.
                 var currentCol = col
                 for (step in 0..9) {
@@ -2694,9 +2713,11 @@ class ParticleSystem(val maxParticles: Int = 4800) {
                     val rightHeight = if (rightCol < numCols) heights[rightCol] else Float.MAX_VALUE
                     val currentHeight = heights[currentCol]
 
-                    val tiltBias = safeGravityX * 2.2f
-                    val scoreLeft = (currentHeight - leftHeight) + tiltBias
-                    val scoreRight = (currentHeight - rightHeight) - tiltBias
+                    // Downhill in the gravity frame: a sideways pull tips the
+                    // "level" line, so grains slide toward the low edge
+                    // (gravityX > 0 pulls right → favour the right neighbour).
+                    val scoreLeft = (currentHeight - leftHeight) - slideBias
+                    val scoreRight = (currentHeight - rightHeight) + slideBias
 
                     if (scoreLeft > scoreRight && scoreLeft > 0.6f && leftCol >= 0) {
                         currentCol = leftCol
@@ -2712,32 +2733,46 @@ class ParticleSystem(val maxParticles: Int = 4800) {
             }
         }
 
-        // 3. Slumping pass — heap immediately reacts to tilt.
+        // 3. Slumping pass — heap immediately reacts to tilt. A column sheds
+        // sand to a neighbour once the step between them exceeds the angle of
+        // repose measured against the tilted gravity. Under strong tilt the
+        // threshold toward the low side goes negative: that is sand flowing
+        // "uphill" on screen, i.e. downhill for real gravity, which is what
+        // lets the surface tilt instead of only flattening. Edge columns take
+        // part too: with a negative threshold the column against the high
+        // wall must still be able to shed toward the low side.
         val biasX = safeGravityX * 0.55f
-        val passes = if (Math.abs(safeGravityX) > 2.0f) 6 else 4
+        val leftThreshold = 1.0f + biasX
+        val rightThreshold = 1.0f - biasX
+        // Enough passes per frame for the slope to travel across the heap
+        // while the phone is held tilted: more when each grain adds a lot of
+        // height (short timers), scaled by frame time, capped for cost
+        // (48 × 180 columns is still trivial). Same rule as the web port.
+        val basePasses = (if (Math.abs(safeGravityX) > 2.0f) 8f else 6f) + sandIncrement
+        val passes = (basePasses * dt * 60f).roundToInt().coerceIn(1, 48)
         for (pass in 0 until passes) {
-            for (idx in 1 until numCols - 1) {
+            for (idx in 0 until numCols) {
                 // Flow to the left
-                val leftThreshold = (1.0f + biasX).coerceAtLeast(0.05f)
-                val leftDiff = heights[idx] - heights[idx - 1]
-                if (leftDiff > leftThreshold) {
-                    val slide = (leftDiff - leftThreshold) * 0.45f
-                    if (slide > 0f) {
-                        val actual = min(slide, heights[idx])
-                        heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
-                        heights[idx - 1] = (heights[idx - 1] + actual).coerceIn(0f, h)
+                if (idx > 0) {
+                    val leftDiff = heights[idx] - heights[idx - 1]
+                    if (leftDiff > leftThreshold) {
+                        val actual = min((leftDiff - leftThreshold) * 0.45f, heights[idx])
+                        if (actual > 0f) {
+                            heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
+                            heights[idx - 1] = (heights[idx - 1] + actual).coerceIn(0f, h)
+                        }
                     }
                 }
 
                 // Flow to the right
-                val rightThreshold = (1.0f - biasX).coerceAtLeast(0.05f)
-                val rightDiff = heights[idx] - heights[idx + 1]
-                if (rightDiff > rightThreshold) {
-                    val slide = (rightDiff - rightThreshold) * 0.45f
-                    if (slide > 0f) {
-                        val actual = min(slide, heights[idx])
-                        heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
-                        heights[idx + 1] = (heights[idx + 1] + actual).coerceIn(0f, h)
+                if (idx < numCols - 1) {
+                    val rightDiff = heights[idx] - heights[idx + 1]
+                    if (rightDiff > rightThreshold) {
+                        val actual = min((rightDiff - rightThreshold) * 0.45f, heights[idx])
+                        if (actual > 0f) {
+                            heights[idx] = (heights[idx] - actual).coerceAtLeast(0f)
+                            heights[idx + 1] = (heights[idx + 1] + actual).coerceIn(0f, h)
+                        }
                     }
                 }
             }

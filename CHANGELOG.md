@@ -8,6 +8,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **Android Sand mode: tilting the phone pours the heap toward the low edge** (#3). The slump thresholds were clamped at zero and landing grains were nudged against the tilt, so tipping the phone only flattened the pile. Now, as in the web version, the thresholds can go negative (sand flows "uphill" on screen, downhill for real gravity), the edge columns take part in slumping, landing grains slide with the tilt, the slump runs enough passes per frame for the slope to travel across the heap, and grains that reach a screen edge pile against it instead of vanishing. The surface now leans with gravity. New `SandTiltPhysicsTest` covers it with a seeded simulation.
 - **Old `/#kr` links open the landing page in Korean** again. The redesign replaced the Korean section with a language toggle, so those links had been landing on the English (or auto-detected) page.
 - **Android CI smoke test can no longer hang for 6 hours.** The hangs came from the failure branch: after the emulator's adb connection closed, `adb logcat` waited for the device forever. The launch check is now `scripts/ci/smoke-launch.sh`: every adb call has a time limit, a dropped connection gets one retry after an adb-server restart, and a failure prints whether the app or the emulator died. The job is also capped at 30 minutes (the step at 20).
 
