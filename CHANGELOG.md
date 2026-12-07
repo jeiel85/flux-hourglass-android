@@ -7,12 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-12-07
+
 ### Fixed
 - **Android Sand mode: tilting the phone pours the heap toward the low edge** (#3). The slump thresholds were clamped at zero and landing grains were nudged against the tilt, so tipping the phone only flattened the pile. Now, as in the web version, the thresholds can go negative (sand flows "uphill" on screen, downhill for real gravity), the edge columns take part in slumping, landing grains slide with the tilt, the slump runs enough passes per frame for the slope to travel across the heap, and grains that reach a screen edge pile against it instead of vanishing. The surface now leans with gravity. New `SandTiltPhysicsTest` covers it with a seeded simulation.
 - **Old `/#kr` links open the landing page in Korean** again. The redesign replaced the Korean section with a language toggle, so those links had been landing on the English (or auto-detected) page.
 - **Android CI smoke test can no longer hang for 6 hours.** The hangs came from the failure branch: after the emulator's adb connection closed, `adb logcat` waited for the device forever. The launch check is now `scripts/ci/smoke-launch.sh`: every adb call has a time limit, a dropped connection gets one retry after an adb-server restart, and a failure prints whether the app or the emulator died. The job is also capped at 30 minutes (the step at 20).
 
 ### Changed
+- **New app icon.** A cleaner hourglass with curved glass bulbs, sand draining through the neck as a thin stream onto a domed pile — the same picture as the running Sand screen. The launcher background is plain black (the leftover keyline grid is gone), the themed (monochrome) icon uses the same silhouette, and the legacy mipmaps and the 512 px Play Store icon are rendered from the vector by `scripts/gen_store_icon.py`.
+- **The web app and landing page use the new icon too**: favicon (SVG and 32 px), home-screen/PWA icons (192, 512, maskable) and the Apple touch icon come from the same generator, and the tab icon that fills with sand while a timer runs is redrawn in the new shape. The offline cache version is bumped so installed copies pick them up.
 - The landing page's and README's Android version-history tables are generated from `docs/releases/versions.json` (`node scripts/web/versions.mjs`); Web CI fails if they drift.
 - Guarded `localStorage` and toast helpers now live in one module (`docs/js/common.js`) shared by the app, the landing page and tilt. The offline cache version is bumped to pick it up.
 - New `tests/web/sw.test.mjs` checks that every file the service worker precaches exists and that every module the app imports is precached.

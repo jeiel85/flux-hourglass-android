@@ -1,25 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground: hourglass silhouette in the 66dp safe zone.
+  Geometry (108x108 viewport, center 54,54):
+    caps        y 27..31 and 77..81, x 37..71
+    glass wall  stroke 3, centred on the outline below (round joins)
+    top sand    grey funnel draining through the neck
+    stream      2-unit white column from the neck to the pile
+    bottom pile grey dome resting on the lower bulb
+  All fills are opaque, so the monochrome (themed) layer, which reads
+  alpha only, renders the same silhouette.
+  Keep scripts/gen_store_icon.py in sync: it reads this file directly.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    
-    <!-- Sophisticated Abstract Hourglass Outline -->
+
+    <!-- Top and bottom caps -->
     <path
-        android:pathData="M 34,30 L 74,30 L 59,54 L 74,78 L 34,78 L 49,54 Z"
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,27 H71 V31 H37 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,77 H71 V81 H37 Z" />
+
+    <!-- Glass outline -->
+    <path
+        android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.5"
-        android:strokeLineJoin="miter"
-        android:strokeLineCap="butt"
-        android:fillColor="#00000000" />
-        
-    <!-- Upper Funnel Sand (Minimal Draining representation) -->
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M39,31 H69 C69,40 57,44 57,54 C57,64 69,68 69,77 H39 C39,68 51,64 51,54 C51,44 39,40 39,31 Z" />
+
+    <!-- Top sand: shallow dip at the surface, funnelling into the neck -->
     <path
-        android:pathData="M 40,38 L 68,38 L 54,54 Z"
-        android:fillColor="#B3FFFFFF" />
-        
-    <!-- Lower Pile Sand (Minimal Accumulation representation) -->
+        android:fillColor="#E6E6E6"
+        android:pathData="M42,38 C47,40 60,40 66,38 C62,45 57,50 55,53 H53 C51,50 46,45 42,38 Z" />
+
+    <!-- Falling stream -->
     <path
-        android:pathData="M 36,74 L 72,74 L 64,61 L 54,66 L 44,61 Z"
-        android:fillColor="#E6FFFFFF" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,52 H55 V66 H53 Z" />
+
+    <!-- Bottom pile: soft dome -->
+    <path
+        android:fillColor="#E6E6E6"
+        android:pathData="M42,74.5 H66 C66,70 61,66 54,66 C47,66 42,70 42,74.5 Z" />
 </vector>

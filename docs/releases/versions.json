@@ -1,4 +1,5 @@
 [
+  { "version": "1.11.0", "date": "2026-12-07", "notes": "New app icon; tilting pours the Sand pile toward the low edge" },
   { "version": "1.10.0", "date": "2026-08-10", "notes": "Trim 15 modes to 4 (Sand/Water/Fire/LED); LED liquid-level rework, Sand soundscape, Fire gravity setting" },
   { "version": "1.9.1", "date": "2026-06-15", "notes": "Fix: time picker & START button could disappear on the setup screen" },
   { "version": "1.9.0", "date": "2026-06-15", "notes": "Swipeable single-row object selector" },
