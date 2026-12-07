@@ -497,6 +497,9 @@ const staticFavicon = faviconEl.href;
 const iconCanvas = document.createElement('canvas');
 iconCanvas.width = iconCanvas.height = 64;
 let lastIconKey = '';
+const ICON_GLASS = new Path2D(
+  'M39,31 H69 C69,40 57,44 57,54 C57,64 69,68 69,77 H39 C39,68 51,64 51,54 C51,44 39,40 39,31 Z',
+);
 function setFavicon(remaining) {
   if (remaining == null) {
     faviconEl.type = 'image/svg+xml';
@@ -508,48 +511,37 @@ function setFavicon(remaining) {
   if (key === lastIconKey) return;
   lastIconKey = key;
   const g = iconCanvas.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, 64, 64);
   g.fillStyle = '#000';
   g.beginPath();
   g.roundRect ? g.roundRect(2, 2, 60, 60, 14) : g.rect(2, 2, 60, 60);
   g.fill();
-  // Sand in each bulb. Both bulbs are triangles pointing at the neck, so a
-  // region at the neck holding a share `a` of the area is sqrt(a) tall:
-  // the top bulb's sand is that region with a = remaining, and the bottom
-  // bulb's *empty* region is that region with a = remaining.
+  // Same shapes as assets/favicon.svg (the launcher icon's 108-unit
+  // coordinates, viewBox 22 22 64 64), with live sand levels. Sand heights
+  // follow sqrt(share) because each bulb narrows to the neck, so the region
+  // there holds area roughly in proportion to its height squared.
+  g.translate(-22, -22);
+  const t = Math.sqrt(clamp(remaining, 0, 1));
+  g.save();
+  g.clip(ICON_GLASS);
+  g.fillStyle = '#e6e6e6';
+  if (t > 0.02) g.fillRect(39, 54 - 16 * t, 30, 16 * t); // top bulb: surface 38 when full
+  const pile = 60 + 17 * t; // bottom bulb: surface 60 when all sand has fallen
+  if (t < 0.99) g.fillRect(39, pile, 30, 77 - pile);
+  if (t > 0.02 && t < 0.99) {
+    g.fillStyle = '#fff';
+    g.fillRect(53, 53, 2, pile - 53);
+  }
+  g.restore();
   g.fillStyle = '#fff';
-  const top = Math.sqrt(clamp(remaining, 0, 1));
-  if (top > 0.02) {
-    const y = 32 - 20 * top;
-    const half = 16 * top;
-    g.beginPath();
-    g.moveTo(32 - half, y);
-    g.lineTo(32 + half, y);
-    g.lineTo(32, 32);
-    g.fill();
-  }
-  if (top < 0.99) {
-    const y = 32 + 20 * top;
-    const half = 16 * top;
-    g.beginPath();
-    g.moveTo(32 - half, y);
-    g.lineTo(32 + half, y);
-    g.lineTo(48, 52);
-    g.lineTo(16, 52);
-    g.fill();
-  }
+  g.fillRect(37, 27, 34, 4);
+  g.fillRect(37, 77, 34, 4);
   g.strokeStyle = '#fff';
   g.lineWidth = 3;
   g.lineJoin = 'round';
-  g.beginPath();
-  g.moveTo(14, 11);
-  g.lineTo(50, 11);
-  g.lineTo(32, 32);
-  g.lineTo(50, 53);
-  g.lineTo(14, 53);
-  g.lineTo(32, 32);
-  g.closePath();
-  g.stroke();
+  g.lineCap = 'round';
+  g.stroke(ICON_GLASS);
   faviconEl.type = 'image/png';
   faviconEl.href = iconCanvas.toDataURL('image/png');
 }

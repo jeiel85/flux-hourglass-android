@@ -16,6 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - **New app icon.** A cleaner hourglass with curved glass bulbs, sand draining through the neck as a thin stream onto a domed pile — the same picture as the running Sand screen. The launcher background is plain black (the leftover keyline grid is gone), the themed (monochrome) icon uses the same silhouette, and the legacy mipmaps and the 512 px Play Store icon are rendered from the vector by `scripts/gen_store_icon.py`.
+- **The web app and landing page use the new icon too**: favicon (SVG and 32 px), home-screen/PWA icons (192, 512, maskable) and the Apple touch icon come from the same generator, and the tab icon that fills with sand while a timer runs is redrawn in the new shape. The offline cache version is bumped so installed copies pick them up.
 - The landing page's and README's Android version-history tables are generated from `docs/releases/versions.json` (`node scripts/web/versions.mjs`); Web CI fails if they drift.
 - Guarded `localStorage` and toast helpers now live in one module (`docs/js/common.js`) shared by the app, the landing page and tilt. The offline cache version is bumped to pick it up.
 - New `tests/web/sw.test.mjs` checks that every file the service worker precaches exists and that every module the app imports is precached.

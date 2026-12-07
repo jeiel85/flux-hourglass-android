@@ -5,7 +5,7 @@
 // Cache Storage is per origin, and jeiel85.github.io is shared with every
 // other Pages project, so only ever touch caches with this app's prefix.
 const PREFIX = 'fh-web-';
-const VERSION = `${PREFIX}v2`;
+const VERSION = `${PREFIX}v3`;
 const SHELL = [
   './',
   './index.html',
