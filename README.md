@@ -73,6 +73,7 @@ edit that file, then run `node scripts/web/versions.mjs`.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| [1.11.0](docs/releases/v1.11.0.md) | 2026-12-07 | New app icon; tilting pours the Sand pile toward the low edge |
 | [1.10.0](docs/releases/v1.10.0.md) | 2026-08-10 | Trim 15 modes to 4 (Sand/Water/Fire/LED); LED liquid-level rework, Sand soundscape, Fire gravity setting |
 | [1.9.1](docs/releases/v1.9.1.md) | 2026-06-15 | Fix: time picker & START button could disappear on the setup screen |
 | [1.9.0](docs/releases/v1.9.0.md) | 2026-06-15 | Swipeable single-row object selector |

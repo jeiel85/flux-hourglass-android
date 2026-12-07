@@ -1,43 +1,280 @@
-"""Generate 512x512 Play Store icon from the launcher vector drawable.
+"""Rasterize the launcher icon into the legacy mipmaps and the Play Store icon.
 
-Recreates the adaptive-icon foreground at high resolution on a pure black
-canvas. Mirrors the path commands in
-``app/src/main/res/drawable/ic_launcher_foreground.xml`` scaled from the
-108x108 vector viewport to 512x512.
+Single generator for the app icon. It reads the vector drawables that define
+the design, so the raster output can never drift from the XML:
+
+  app/src/main/res/drawable/ic_launcher_background.xml
+  app/src/main/res/drawable/ic_launcher_foreground.xml
+
+Outputs (paths are relative to the repository root, derived from __file__):
+
+  app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.webp
+      square, full-bleed black background with the glyph
+  app/src/main/res/mipmap-{...}/ic_launcher_round.webp
+      black circle with transparent corners, glyph inside
+  play_store/graphics/icon-512.png
+      512x512 opaque full-bleed black square (Play applies the mask)
+
+Supported path syntax: absolute M, L, H, V, C, Z (the subset used by the
+drawables). Anything else raises, so an unsupported edit fails loudly instead
+of rendering wrong.
+
+Rendering is supersampled (SS x the target size) and downscaled with LANCZOS
+for anti-aliased edges. Strokes use round joins and caps, matching the
+android:strokeLineJoin / strokeLineCap attributes.
+
+Usage: python scripts/gen_store_icon.py
 """
 
-from PIL import Image, ImageDraw
+import math
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-OUT = r"D:\Project\flux-hourglass-android\play_store\graphics\icon-512.png"
-SIZE = 512
-SCALE = SIZE / 108.0
+from PIL import Image, ImageChops, ImageDraw
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+RES_DIR = REPO_ROOT / "app" / "src" / "main" / "res"
+BACKGROUND_XML = RES_DIR / "drawable" / "ic_launcher_background.xml"
+FOREGROUND_XML = RES_DIR / "drawable" / "ic_launcher_foreground.xml"
+PLAY_ICON_PNG = REPO_ROOT / "play_store" / "graphics" / "icon-512.png"
+
+VIEWPORT = 108.0
+SS = 4  # supersampling factor
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+
+# density bucket -> legacy launcher size in px (48dp base)
+LEGACY_SIZES = {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
+}
+
+TOKEN_RE = re.compile(r"[MLHVCZ]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
-def s(v: float) -> float:
-    return v * SCALE
+def parse_color(value: str):
+    """'#RRGGBB' or '#AARRGGBB' -> (r, g, b, a)."""
+    hexpart = value.lstrip("#")
+    if len(hexpart) == 6:
+        hexpart = "FF" + hexpart
+    if len(hexpart) != 8:
+        raise ValueError(f"unsupported color: {value}")
+    a = int(hexpart[0:2], 16)
+    r = int(hexpart[2:4], 16)
+    g = int(hexpart[4:6], 16)
+    b = int(hexpart[6:8], 16)
+    return r, g, b, a
+
+
+def parse_path(data: str):
+    """Return a list of (points, closed) subpaths in viewport units."""
+    tokens = TOKEN_RE.findall(data)
+    subpaths = []
+    points = []
+    closed = False
+    cur = (0.0, 0.0)
+    start = (0.0, 0.0)
+    i = 0
+    cmd = None
+
+    def take(n):
+        nonlocal i
+        vals = []
+        for _ in range(n):
+            vals.append(float(tokens[i]))
+            i += 1
+        return vals
+
+    def flush():
+        nonlocal points, closed
+        if points:
+            subpaths.append((points, closed))
+        points = []
+        closed = False
+
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok in "MLHVCZ":
+            cmd = tok
+            i += 1
+            if cmd == "Z":
+                closed = True
+                flush()
+                cur = start
+                continue
+        elif cmd is None:
+            raise ValueError("path data must start with a command")
+        elif cmd == "Z":
+            raise ValueError("numbers after Z without a command")
+
+        if cmd == "M":
+            flush()
+            x, y = take(2)
+            cur = (x, y)
+            start = cur
+            points = [cur]
+            cmd = "L"  # implicit lineto after moveto
+        elif cmd == "L":
+            x, y = take(2)
+            cur = (x, y)
+            points.append(cur)
+        elif cmd == "H":
+            (x,) = take(1)
+            cur = (x, cur[1])
+            points.append(cur)
+        elif cmd == "V":
+            (y,) = take(1)
+            cur = (cur[0], y)
+            points.append(cur)
+        elif cmd == "C":
+            x1, y1, x2, y2, x3, y3 = take(6)
+            p0 = cur
+            for k in range(1, 25):
+                t = k / 24.0
+                mt = 1 - t
+                x = (mt**3 * p0[0] + 3 * mt * mt * t * x1
+                     + 3 * mt * t * t * x2 + t**3 * x3)
+                y = (mt**3 * p0[1] + 3 * mt * mt * t * y1
+                     + 3 * mt * t * t * y2 + t**3 * y3)
+                points.append((x, y))
+            cur = (x3, y3)
+        else:  # pragma: no cover - guarded by TOKEN_RE
+            raise ValueError(f"unsupported command {cmd}")
+
+    flush()
+    return subpaths
+
+
+def load_layers(xml_path: Path):
+    """Return a list of layers: dict(kind, color, width, join, cap, subpaths)."""
+    root = ET.parse(xml_path).getroot()
+    layers = []
+    for node in root.iter("path"):
+        data = node.get(ANDROID_NS + "pathData")
+        if data is None:
+            raise ValueError(f"{xml_path.name}: <path> without pathData")
+        fill = node.get(ANDROID_NS + "fillColor")
+        stroke = node.get(ANDROID_NS + "strokeColor")
+        subpaths = parse_path(data)
+        if fill is not None and fill.lstrip("#") not in ("00000000",):
+            layers.append({
+                "kind": "fill",
+                "color": parse_color(fill),
+                "subpaths": subpaths,
+            })
+        if stroke is not None:
+            width = float(node.get(ANDROID_NS + "strokeWidth", "1"))
+            join = node.get(ANDROID_NS + "strokeLineJoin", "miter")
+            cap = node.get(ANDROID_NS + "strokeLineCap", "butt")
+            if join != "round" or cap != "round":
+                raise ValueError(
+                    f"{xml_path.name}: only round strokes are supported")
+            layers.append({
+                "kind": "stroke",
+                "color": parse_color(stroke),
+                "width": width,
+                "subpaths": subpaths,
+            })
+    return layers
+
+
+def draw_stroke_mask(mask: Image.Image, polylines, width_px: float):
+    """Union of round-joined thick segments along each polyline."""
+    draw = ImageDraw.Draw(mask)
+    r = width_px / 2.0
+    for points, closed in polylines:
+        pts = list(points)
+        if closed and pts[0] != pts[-1]:
+            pts.append(pts[0])
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            dx, dy = x1 - x0, y1 - y0
+            length = math.hypot(dx, dy)
+            if length == 0:
+                continue
+            nx, ny = -dy / length * r, dx / length * r
+            draw.polygon([
+                (x0 + nx, y0 + ny), (x1 + nx, y1 + ny),
+                (x1 - nx, y1 - ny), (x0 - nx, y0 - ny),
+            ], fill=255)
+        for x, y in pts:
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=255)
+
+
+def draw_fill_mask(size: int, subpaths, scale: float) -> Image.Image:
+    """Fill with even-odd semantics across subpaths (none of our shapes overlap by design)."""
+    acc = Image.new("L", (size, size), 0)
+    for points, _closed in subpaths:
+        m = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(m).polygon(
+            [(x * scale, y * scale) for x, y in points], fill=255)
+        # |a - b| on 0/255 masks is XOR.
+        acc = ImageChops.difference(acc, m)
+    return acc
+
+
+def composite_layers(canvas: Image.Image, layers, scale: float) -> Image.Image:
+    size = canvas.size[0]
+    for layer in layers:
+        r, g, b, a = layer["color"]
+        if layer["kind"] == "fill":
+            mask = draw_fill_mask(size, layer["subpaths"], scale)
+        else:
+            mask = Image.new("L", (size, size), 0)
+            draw_stroke_mask(
+                mask,
+                [([(x * scale, y * scale) for x, y in pts], closed)
+                 for pts, closed in layer["subpaths"]],
+                layer["width"] * scale,
+            )
+        if a != 255:
+            mask = mask.point(lambda v, a=a: v * a // 255)
+        solid = Image.new("RGBA", (size, size), (r, g, b, 0))
+        solid.putalpha(mask)
+        canvas = Image.alpha_composite(canvas, solid)
+    return canvas
+
+
+def render(out_px: int, round_mask: bool) -> Image.Image:
+    """Render the icon at out_px square (supersampled, LANCZOS-downscaled)."""
+    big = out_px * SS
+    scale = big / VIEWPORT
+    canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    canvas = composite_layers(canvas, load_layers(BACKGROUND_XML), scale)
+    canvas = composite_layers(canvas, load_layers(FOREGROUND_XML), scale)
+    if round_mask:
+        circle = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(circle).ellipse([0, 0, big - 1, big - 1], fill=255)
+        canvas.putalpha(ImageChops.multiply(canvas.getchannel("A"), circle))
+    out = canvas.resize((out_px, out_px), Image.LANCZOS)
+    return out
+
+
+def write_legacy_icons() -> None:
+    for density, px in LEGACY_SIZES.items():
+        out_dir = RES_DIR / f"mipmap-{density}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        square = render(px, round_mask=False)
+        square.save(out_dir / "ic_launcher.webp", "WEBP", lossless=True)
+        round_icon = render(px, round_mask=True)
+        round_icon.save(out_dir / "ic_launcher_round.webp", "WEBP", lossless=True)
+        print(f"wrote {out_dir / 'ic_launcher.webp'} ({px}x{px})")
+        print(f"wrote {out_dir / 'ic_launcher_round.webp'} ({px}x{px})")
+
+
+def write_play_icon() -> None:
+    PLAY_ICON_PNG.parent.mkdir(parents=True, exist_ok=True)
+    img = render(512, round_mask=False).convert("RGBA")
+    img.putalpha(255)
+    img.save(PLAY_ICON_PNG, "PNG")
+    print(f"wrote {PLAY_ICON_PNG} (512x512)")
 
 
 def main() -> None:
-    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 255))
-    draw = ImageDraw.Draw(img, "RGBA")
-
-    # Outline: M 34,30 L 74,30 L 59,54 L 74,78 L 34,78 L 49,54 Z (stroke 3.5, white)
-    outline = [(s(34), s(30)), (s(74), s(30)), (s(59), s(54)),
-               (s(74), s(78)), (s(34), s(78)), (s(49), s(54))]
-    draw.line(outline + [outline[0]], fill=(255, 255, 255, 255),
-              width=int(round(s(3.5))), joint="curve")
-
-    # Upper sand: M 40,38 L 68,38 L 54,54 Z (fill #B3FFFFFF ~ 70% white)
-    upper = [(s(40), s(38)), (s(68), s(38)), (s(54), s(54))]
-    draw.polygon(upper, fill=(255, 255, 255, 0xB3))
-
-    # Lower pile: M 36,74 L 72,74 L 64,61 L 54,66 L 44,61 Z (fill #E6FFFFFF ~ 90% white)
-    lower = [(s(36), s(74)), (s(72), s(74)), (s(64), s(61)),
-             (s(54), s(66)), (s(44), s(61))]
-    draw.polygon(lower, fill=(255, 255, 255, 0xE6))
-
-    img.save(OUT, "PNG")
-    print(f"wrote {OUT} ({SIZE}x{SIZE})")
+    write_legacy_icons()
+    write_play_icon()
 
 
 if __name__ == "__main__":

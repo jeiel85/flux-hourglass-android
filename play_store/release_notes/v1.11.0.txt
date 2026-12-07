@@ -1,0 +1,14 @@
+<ko-KR>
+v1.11.0 — 새 아이콘과 기울이는 모래
+
+개선
+• 앱 아이콘을 새로 그렸습니다. 곡선 유리 안에서 모래가 가는 줄기로 흘러내려 쌓이는, 실행 화면과 같은 모습입니다.
+• Sand 모드에서 폰을 기울이면 모래 더미가 낮은 쪽으로 쏟아집니다. 화면 끝에 닿은 모래는 사라지지 않고 벽에 쌓입니다.
+</ko-KR>
+<en-US>
+v1.11.0 — New icon, tilting sand
+
+Improved
+• A redrawn app icon: sand trickles through curved glass onto a soft pile, just like the running screen.
+• In Sand mode, tilting the phone now pours the pile toward the low edge. Grains that reach the screen edge pile up against it instead of vanishing.
+</en-US>

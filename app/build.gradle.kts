@@ -14,7 +14,7 @@ android {
     applicationId = "com.flux.hourglass"
     minSdk = 24
     targetSdk = 36
-    val resolvedVersionName = (findProperty("VERSION_NAME") as String?) ?: "1.10.0"
+    val resolvedVersionName = (findProperty("VERSION_NAME") as String?) ?: "1.11.0"
     // Derived from versionName so it never needs a manual bump; keep this
     // formula in sync with scripts/export-play-store-release.ps1. Parsing
     // is lazy (inside the ?: branch) so an explicit VERSION_CODE override
