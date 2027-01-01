@@ -1,3 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 그림은 바탕 한 장에 다 들어 있어 앞판은 비워 둔다. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108" />
+<!-- 그림은 바탕 한 장에 다 들어 있어 앞판은 투명하게 둔다. path가 하나도 없으면 안드로이드가 아이콘을 열지 못해 기본 아이콘이 나온다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#00000000" />
+</vector>

@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.1] — 2027-01-01
+
+### Fixed
+- **The app icon on the home screen.** 2.0.0 showed the default Android icon because one layer of the adaptive icon was an empty vector, which Android refuses to open. `IconTest` now opens and draws the icon.
+
 ## [2.0.0] — 2027-01-01
 
 The Android app is rebuilt from scratch. The web version is unchanged.

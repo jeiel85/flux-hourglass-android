@@ -71,6 +71,7 @@ edit that file, then run `node scripts/web/versions.mjs`.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| [2.0.1](docs/releases/v2.0.1.md) | 2027-01-01 | Fix: the home screen showed the default Android icon instead of the hourglass |
 | [2.0.0](docs/releases/v2.0.0.md) | 2027-01-01 | Rebuilt from scratch: a glass hourglass whose sand is the time left, started by turning it over, with an alarm that ends on time |
 | [1.11.0](docs/releases/v1.11.0.md) | 2026-12-07 | New app icon; tilting pours the Sand pile toward the low edge |
 | [1.10.0](docs/releases/v1.10.0.md) | 2026-08-10 | Trim 15 modes to 4 (Sand/Water/Fire/LED); LED liquid-level rework, Sand soundscape, Fire gravity setting |
