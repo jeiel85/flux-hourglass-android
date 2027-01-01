@@ -35,6 +35,15 @@ jobs:
           base64 -d debug.keystore.base64 > debug.keystore
           ls -la debug.keystore
 
+      # Robolectric downloads its Android jars while the tests run, outside Gradle's
+      # cache and without retries, so one failed request to Maven fails the build.
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/**/*.kt') }}
+          restore-keys: robolectric-
+
       - name: Run unit tests
         run: ./gradlew test
 
