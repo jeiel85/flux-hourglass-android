@@ -8,7 +8,7 @@
     <title>Flux Hourglass — Privacy Policy</title>
     <meta
       name="description"
-      content="Privacy policy for Flux Hourglass, a minimalist Android timer. No data is collected, transmitted, or shared. The only permission requested is VIBRATE."
+      content="Privacy policy for Flux Hourglass, a minimalist Android timer. No data is collected, transmitted, or shared, and there is no internet permission."
     />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <style>
@@ -156,19 +156,28 @@
 
         <h3>3. Data we store on your device</h3>
         <p>
-          The App writes a single small preference file on your device that
-          remembers the last hours / minutes / seconds you started a timer with,
-          so the pickers are pre-seeded on the next launch. This data:
+          The App keeps a few small files in its private storage so that it can
+          pick up where you left off:
         </p>
         <ul>
-          <li>Stays on your device in the app&rsquo;s private storage.</li>
-          <li>Is never transmitted off the device.</li>
+          <li>Your last hours / minutes / seconds and the chosen filling.</li>
           <li>
-            Is removed automatically when you uninstall the App or clear its
-            storage from Android Settings.
+            Your settings: end signal, wall brightness, sand sound, digits,
+            flipping, tilt sensitivity and grain size.
           </li>
+          <li>
+            The running timer (its length and when it ends), so that it still
+            ends on time if the App is closed or the device restarts.
+          </li>
+          <li>The drawing quality that suits your device.</li>
         </ul>
-
+        <p>
+          The App itself never sends any of this anywhere. If you use
+          Android&rsquo;s own backup, Android may include your last time and
+          settings in it; the running timer and drawing quality are left out.
+          Everything is removed when you uninstall the App or clear its storage
+          in Android Settings.
+        </p>
         <h3>4. Network access</h3>
         <p>
           The App does not request the <code>INTERNET</code> permission and
@@ -178,12 +187,32 @@
 
         <h3>5. Permissions</h3>
         <p>
-          The App requests exactly one Android permission:
-          <code>android.permission.VIBRATE</code>, used to vibrate the device
-          when the timer finishes. No other permissions are declared or
-          requested.
+          Version 2.0 and later declare the permissions below. None of them
+          gives the App access to personal information. Earlier versions declare
+          only <code>VIBRATE</code>.
         </p>
-
+        <ul>
+          <li>
+            <code>POST_NOTIFICATIONS</code>: to say that time is up and to show
+            the time left while you use another app. You can refuse it and still
+            use the timer.
+          </li>
+          <li>
+            <code>USE_EXACT_ALARM</code> and, on Android 12,
+            <code>SCHEDULE_EXACT_ALARM</code>: to announce the end on time even
+            when the screen is off.
+          </li>
+          <li>
+            <code>RECEIVE_BOOT_COMPLETED</code>: to set that alarm again after
+            the device restarts.
+          </li>
+          <li><code>VIBRATE</code>: to vibrate when the timer finishes.</li>
+        </ul>
+        <p>
+          The accelerometer is read while the App is on screen so the sand
+          follows the device. Its readings are used to draw the picture and are
+          neither stored nor sent.
+        </p>
         <h3>6. Children&rsquo;s privacy</h3>
         <p>
           Because the App collects no personal information from anyone, it
@@ -245,7 +274,7 @@
           </li>
         </ul>
 
-        <p class="muted">Last updated: 2026-09-25</p>
+        <p class="muted">Last updated: 2027-01-01</p>
       </section>
 
       <section id="kr" class="kr">
@@ -281,18 +310,27 @@
 
         <h3>3. 기기 내부에 저장되는 정보</h3>
         <p>
-          본 앱은 사용자가 마지막으로 시작했던 시·분·초 값을 기억하기 위해
-          단일 환경설정 파일을 기기 내부에 저장합니다. 이 정보는 다음과 같이
-          처리됩니다.
+          본 앱은 하던 것을 이어 갈 수 있도록 다음 정보를 앱 전용 저장소에
+          작은 파일로 저장합니다.
         </p>
         <ul>
-          <li>앱 전용 내부 저장소에만 남으며 기기 외부로 절대 전송되지 않습니다.</li>
+          <li>마지막으로 고른 시·분·초와 모래시계 안에 든 재료</li>
           <li>
-            본 앱을 삭제하거나 안드로이드 설정에서 앱 저장공간을 지우면 함께
-            제거됩니다.
+            설정: 끝났을 때의 신호, 벽의 밝기, 모래 소리, 숫자 표시, 뒤집기,
+            기울기 반응, 알갱이 굵기
           </li>
+          <li>
+            재고 있는 타이머의 길이와 끝나는 때. 앱이 닫히거나 기기를 다시 켜도
+            제시간에 알리기 위한 것입니다.
+          </li>
+          <li>기기에 맞는 그리기 품질</li>
         </ul>
-
+        <p>
+          본 앱이 이 정보를 밖으로 보내는 일은 없습니다. 안드로이드의 백업
+          기능을 쓰고 있다면 마지막 시간과 설정이 안드로이드의 백업에 포함될 수
+          있으며, 재고 있는 타이머와 그리기 품질은 빠집니다. 앱을 삭제하거나
+          안드로이드 설정에서 앱 저장공간을 지우면 모두 제거됩니다.
+        </p>
         <h3>4. 네트워크 접근</h3>
         <p>
           본 앱은 <code>INTERNET</code> 권한을 요청하지 않으며 어떠한 네트워크
@@ -301,12 +339,30 @@
 
         <h3>5. 권한</h3>
         <p>
-          본 앱이 요청하는 안드로이드 권한은
-          <code>android.permission.VIBRATE</code>(진동) 한 가지뿐이며, 타이머
-          종료 시 기기를 진동시키기 위해서만 사용합니다. 그 외 어떤 권한도
-          선언·요청하지 않습니다.
+          2.0부터 아래 권한을 선언합니다. 개인정보에 접근하는 권한은 없습니다.
+          그 전 버전은 <code>VIBRATE</code>만 선언합니다.
         </p>
-
+        <ul>
+          <li>
+            <code>POST_NOTIFICATIONS</code>(알림): 시간이 다 됐음을 알리고, 다른
+            앱을 쓰는 동안 남은 시간을 보여 줍니다. 거절해도 타이머를 쓸 수
+            있습니다.
+          </li>
+          <li>
+            <code>USE_EXACT_ALARM</code>, 안드로이드 12에서는
+            <code>SCHEDULE_EXACT_ALARM</code>(정확한 알람): 화면이 꺼져 있어도
+            제시간에 알립니다.
+          </li>
+          <li>
+            <code>RECEIVE_BOOT_COMPLETED</code>(부팅 완료): 기기를 다시 켠 뒤
+            알람을 다시 겁니다.
+          </li>
+          <li><code>VIBRATE</code>(진동): 타이머가 끝나면 진동합니다.</li>
+        </ul>
+        <p>
+          가속도 센서는 앱이 화면에 있는 동안 모래가 기기를 따라 움직이게 하는
+          데만 쓰며, 센서 값은 저장하거나 전송하지 않습니다.
+        </p>
         <h3>6. 아동의 개인정보</h3>
         <p>
           본 앱은 어떤 이용자로부터도 개인정보를 수집하지 않으므로 아동의
@@ -365,7 +421,7 @@
           </li>
         </ul>
 
-        <p class="muted">최종 갱신일: 2026-09-25</p>
+        <p class="muted">최종 갱신일: 2027-01-01</p>
       </section>
 
       <footer>

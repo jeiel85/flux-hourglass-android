@@ -1,42 +1,39 @@
-One particle-physics hourglass on a pitch-black background. That's it.
+Time things with a glass hourglass standing against a plaster wall. The sand left in the upper bulb is exactly the time you have left.
 
-No ads. No network. No analytics. The only permission is VIBRATE.
+■ Sand that behaves like sand
 
-■ Highlights
+• Up to 20,000 grains are simulated one by one. They fall through the narrow neck, pile up, and slide when the slope gets too steep.
+• Tilt the device and the sand runs to the low side. The window reflected in the glass and the shadow on the wall move with it.
+• Rub the glass to push the sand aside, or shake the device to make it jump.
 
-• Particle-physics hourglass — every grain is an independent particle that falls, collides, and is absorbed into a pile growing toward the bottom. The pile reaches toward half the screen as the timer ends.
+■ Flip it to start
 
-• Tilt-aware — the accelerometer feeds a live gravity vector into the simulation. Tip the phone and the pile pours toward the lower edge. Works flat on a desk, in your hand, at any angle.
+• Choose a time and press Flip, or really turn the device over.
+• Turn it over while it is running and the sand that has fallen becomes the time left. You can switch this off in Settings.
+• Pausing lays the glass on its side. Resume stands it up again.
 
-• Touch to reveal time — leave it alone and you only see sand. Press anywhere on the running screen and exact HH : MM : SS fades in. Release to return to pure sand.
+■ Choosing a time
 
-• Quick presets — one tap on 1m / 3m / 5m / 10m / 25m / 1h fills the HR / MIN / SEC pickers. Your usual timer is two taps away.
+• Press 1, 3, 5, 10, 25 or 60 minutes inside the glass, or roll the digits on either side of the neck.
+• Anything from 1 second to 99:59:59. Your last choice is remembered.
 
-• Pause / Resume — stop mid-fall and pick up exactly where you left off. The paused screen shows remaining time plus percent left, both in the same minimal type.
+■ Four fillings
 
-• Remembers your last duration — the HR / MIN / SEC you last started with is preloaded on next launch. Re-running the same timer takes a single tap.
+• Sand, steel beads, a night sea that glows blue where it moves, and embers that cool as they fall.
+• A white wall by day and a dark wall by night, following your device or your own choice.
 
-• Soft completion chime — a three-note tone rides the notification stream alongside the vibration pulse, so it respects silent and Do Not Disturb.
+■ It tells you on time
 
-• Keep-screen-on while running — the screen stays on only during a running timer. The flag clears the instant you pause, finish, or reset.
+• The alert arrives on time with the screen off, in another app, or after a restart.
+• Time is up with a glass chime and vibration. You can choose vibration only, or silence.
+• The screen stays on while the timer is running.
 
-■ Made for
+■ Permissions and privacy
 
-• Meditation and breathwork — replace the alarm screen with a falling landscape.
-• Pomodoro focus blocks — double-tap the 25m chip to start.
-• Bedtime 5 minutes, tea steep, workout rest — perceive time visually, without a screen full of widgets.
+• No internet permission, so the app cannot contact any server. No ads and no analytics.
+• Notifications: to say that time is up and show the time left. Timing works without it.
+• Exact alarms: to alert you on time while the screen is off.
+• Run at startup: to continue a running timer after the device restarts.
+• Vibration: when time is up.
 
-■ Permissions / Privacy
-
-• No INTERNET permission. The app never contacts any server.
-• No ad SDK, no analytics SDK, no crash-reporting SDK.
-• No location, camera, microphone, or storage requests.
-• VIBRATE is the only permission used, and only for a short pulse on completion.
-
-■ Compatibility
-
-• Android 7.0 (API 24) and up.
-• Tilt response on any device with an accelerometer (i.e., almost every phone and tablet).
-• Dark-mode by design — the background is always pitch black, independent of system dark mode.
-
-This app is a personal project by a single developer and collects no user data.
+Requires Android 7.0 or later and OpenGL ES 3.0. Tilt and flip need an accelerometer.

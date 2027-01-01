@@ -7,6 +7,33 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] — 2027-01-01
+
+The Android app is rebuilt from scratch. The web version is unchanged.
+
+### Added
+- **A glass hourglass** drawn with OpenGL ES 3.0 in front of a plaster wall: refraction, window reflections and a cast shadow. Night and day walls follow the system theme or can be chosen.
+- **Sand that is the clock.** Up to 20,000 simulated grains; they only pass the neck as time passes, so the amount left on top always equals the time left.
+- **Flip to start.** Turning the device over (or pressing Flip) starts the timer. Turning it over mid-run counts back the sand that already fell. This can be turned off.
+- **The end is announced on time** with the screen off, in another app, after the process is killed, or after a reboot (exact alarm + notification). 1.x only worked while it was on screen.
+- **A notification with the time left** while you are in another app, with pause and stop.
+- **Choice of end signal**: sound and vibration, vibration only, or silent. Korean and English text.
+
+### Changed
+- **The four modes became four fillings of the same glass**: LED is now steel beads, Water is night sea that glows where it moves, Fire is embers that cool as they fall and glow again when turned back up. The saved choice carries over.
+- **Pausing lays the glass on its side**; the digits move to where the neck's colon was.
+- **Rubbing the glass moves the grains** in place of drawing barrier lines.
+- The last duration, filling, tilt sensitivity and grain size from 1.x carry over.
+
+### Removed
+- **Tilt calibration**: the app uses the direction of gravity itself, so there is no zero point to set.
+- **Particle density slider**: grain size now decides how many grains fit.
+- **Drawn barrier lines**, replaced by rubbing the glass.
+
+### Permissions
+- New: notifications, exact alarm, and start-up (to set the alarm again after a reboot). Still no internet permission.
+- Requires OpenGL ES 3.0.
+
 ## [1.11.0] — 2026-12-07
 
 ### Fixed

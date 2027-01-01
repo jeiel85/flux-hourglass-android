@@ -1,12 +1,12 @@
 # Flux Hourglass
 
-> An ultra-minimalist particle-physics hourglass timer — for Android and the web.
-> Pure black-and-white, no analytics, no ads.
+> A glass hourglass timer for Android, and a lighter version for the web.
+> The sand left in the top bulb is the time left. No ads, no analytics, no internet permission.
 >
-> **Try it in your browser:** <https://jeiel85.github.io/flux-hourglass-android/app/>
+> **Try the web version:** <https://jeiel85.github.io/flux-hourglass-android/app/>
 
 <p align="center">
-  <img src="docs/assets/setup.png" alt="Flux Hourglass setup screen" width="280">
+  <img src="docs/assets/setup.png" alt="Flux Hourglass 2.0: choosing a time, sand running, and the glass laid on its side while paused" width="820">
 </p>
 
 <p align="center">
@@ -20,18 +20,16 @@
   <img src="https://img.shields.io/badge/target%20SDK-36-blue" alt="targetSdk 36">
 </p>
 
-## Highlights
+## Highlights (Android 2.0)
 
-- **Particle-physics hourglass.** Each grain is an independent particle that falls, collides, and is absorbed into a sand pile that grows toward 50% of the screen as the timer ends.
-- **Tilt-aware.** The accelerometer feeds a live gravity vector into the slumping pass — tip the phone and the pile pours toward the lower edge.
-- **Touch-to-reveal time.** Press anywhere on the running screen to fade in exact remaining `HH : MM : SS`; release to return to pure sand.
-- **Quick presets.** `1m / 3m / 5m / 10m / 25m / 1h` chips seed the pickers in one tap.
-- **Pause / Resume.** Faint controls opposite reset; pause shows exact remaining time + percent.
-- **Remembers last duration.** A DataStore persists the last duration so pickers are pre-seeded.
-- **Sandbox Settings Panel.** Real-time sliders to customize Gravity Sensitivity ($0.3\times$ to $2.5\times$), Particle Size ($0.6\times$ to $2.2\times$), and Particle Density ($0.5\times$ to $2.0\times$) in real-time.
-- **Procedural Soundscapes.** Math-modeled real-time PCM audio synthesis for sand grains, campfire, and waves, utilizing zero-byte resource files.
-- **Interactive Obstacle Drawing.** Drag-to-draw temporary fading barrier lines that deflect sand particles and water splashes dynamically using elastic 2D collision physics.
-- **Four focused visualizer modes.** Includes Sand (particle-physics hourglass), LED (liquid-level dot matrix that tilts like a real surface), Water (sloshing waves, bubbles, splashes), and Fire (campfire that burns down to glowing embers).
+- **The sand is the clock.** Grains only pass the neck when the clock says so, so the count left in the top bulb always matches the time left.
+- **Up to 20,000 grains**, each one simulated: they fall, pile up, and slump when the slope gets too steep.
+- **Real glass.** An OpenGL ES 3.0 scene refracts the wall behind the bulbs, reflects the window, and casts the hourglass's shadow.
+- **It follows the device.** Tilt it and the sand leans; shake it and grains jump; rub the glass and they move aside.
+- **Turn it over to start.** Flip the device (or press Flip). Flip it mid-run and it counts back the sand that already fell; this can be turned off.
+- **Four fillings.** Sand, steel beads, night sea (glows blue where it moves), and embers that cool as they fall.
+- **It ends on time.** An exact alarm announces the end with the screen off, in another app, after the process is killed, or after a reboot.
+- **Set a time from 1 second to 99:59:59** with the marks engraved on the glass (1, 3, 5, 10, 25, 60 min) or the rolling digits beside the neck.
 
 ## Web version
 
@@ -42,7 +40,7 @@ served by GitHub Pages straight from `main` — no build step, no dependencies.
 |------|------------|
 | [`docs/index.html`](docs/index.html) | Landing page (live hero hourglass, material previews, EN/KO) |
 | [`docs/app/`](docs/app/) | The web app, its manifest and offline service worker |
-| [`docs/js/sim/`](docs/js/sim/) | Canvas ports of the Sand, LED, Water and Fire visualizers |
+| [`docs/js/sim/`](docs/js/sim/) | Canvas ports of the Sand, LED, Water and Fire visualizers from Android 1.x |
 | [`docs/js/`](docs/js/) | App/landing controllers, tilt, Web Audio, duration parsing, shared storage/toast helpers (`common.js`) |
 | [`tests/web/`](tests/web/) | Node test-runner tests for the physics, share links, offline precache list and version tables |
 
@@ -73,6 +71,7 @@ edit that file, then run `node scripts/web/versions.mjs`.
 
 | Version | Date | Notes |
 |---------|------|-------|
+| [2.0.0](docs/releases/v2.0.0.md) | 2027-01-01 | Rebuilt from scratch: a glass hourglass whose sand is the time left, started by turning it over, with an alarm that ends on time |
 | [1.11.0](docs/releases/v1.11.0.md) | 2026-12-07 | New app icon; tilting pours the Sand pile toward the low edge |
 | [1.10.0](docs/releases/v1.10.0.md) | 2026-08-10 | Trim 15 modes to 4 (Sand/Water/Fire/LED); LED liquid-level rework, Sand soundscape, Fire gravity setting |
 | [1.9.1](docs/releases/v1.9.1.md) | 2026-06-15 | Fix: time picker & START button could disappear on the setup screen |
@@ -91,11 +90,32 @@ edit that file, then run `node scripts/web/versions.mjs`.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full log.
 
+## Structure (Android)
+
+The screen is a thin layer over plain state, so each part can be tested without a device.
+
+| Package | Responsibility |
+|---------|----------------|
+| `sand/` | Glass outline and grain simulation. Plain Java, no Android classes. |
+| `timer/` | The run itself: start, pause, flip, end. Saved on every change so a killed process picks up where it was. |
+| `alarm/` | Exact alarm, notifications, the end sound, and re-arming after a reboot or update. |
+| `glass/` | Tilt, the scene (run → glass angle and sand amount), and the OpenGL renderer. Shaders are in `assets/glass/`. |
+| `sound/` | Synthesised sound of falling sand. |
+| `ui/` | Compose controls drawn on top of the glass. |
+
+The pattern is MVVM: `HourglassModel` exposes state from `timer/` and the preferences, and the UI only reads it and sends actions back.
+
+Tools that made the bundled assets:
+
+- `tools/glass/preview.py` renders the app's own shaders on a PC (needs Chrome).
+- `tools/fonts/make.py` subsets the fonts to the characters in `strings.xml`. Run it again after changing any text.
+- `tools/sound/chime.py` synthesises the end sound, and `tools/store/icon.py` cuts the launcher icon.
+
 ## Build
 
 Requirements:
 
-- Android Studio Hedgehog+ (Android Gradle Plugin 9.1)
+- Android Gradle Plugin 9.1 (the wrapper fetches the matching Gradle)
 - JDK 21
 - Android SDK 36
 
@@ -106,6 +126,8 @@ Requirements:
 # Unit + Roborazzi screenshot tests
 .\gradlew.bat test
 ```
+
+Debug builds install as `com.flux.hourglass.debug`, next to the released app.
 
 The repo ships `debug.keystore.base64`. Decode it once with
 `certutil -decode debug.keystore.base64 debug.keystore` so debug builds are
@@ -141,12 +163,21 @@ done by `play-release.yml` when the tag is pushed.
 
 ## Permissions
 
-`VIBRATE` only. No `INTERNET`. No location. No camera. No storage.
+No `INTERNET`. No location, camera, microphone or storage.
+
+| Permission | Why |
+|------------|-----|
+| `POST_NOTIFICATIONS` | Say that time is up, and show the time left while you are in another app. The timer still works if you refuse. |
+| `USE_EXACT_ALARM` (`SCHEDULE_EXACT_ALARM` on Android 12) | Announce the end on time with the screen off. |
+| `RECEIVE_BOOT_COMPLETED` | Set the alarm again after a restart. |
+| `VIBRATE` | Vibrate when time is up. |
+
+Android 7.0 or later with OpenGL ES 3.0.
 
 ## License
 
-This repository is the personal codebase of [@jeiel85](https://github.com/jeiel85).
-All rights reserved unless an explicit license is added.
+All rights reserved. See [`LICENSE`](LICENSE). Bundled fonts keep their own
+licence ([`OFL`](app/src/main/assets/licenses/)).
 
 ---
 
@@ -154,23 +185,21 @@ All rights reserved unless an explicit license is added.
 
 ## 한국어 안내
 
-칠흑 같은 배경에 입자 물리 기반의 모래시계 한 개만 있는 Android 타이머입니다.
-네트워크·광고·분석 코드 없음, 권한은 `VIBRATE` 하나뿐.
+회벽 앞에 세운 유리 모래시계로 시간을 재는 Android 타이머입니다. 위에 남은 모래의
+양이 곧 남은 시간입니다. 광고·분석 도구·인터넷 권한이 없습니다.
 
-### 주요 기능
+### 주요 기능 (안드로이드 2.0)
 
-- **입자 물리 모래시계** — 각 모래알이 독립 입자로 떨어지고 충돌하며 화면 절반 높이까지 쌓입니다.
-- **기기 기울임 인식** — 가속도계가 중력 벡터를 실시간으로 넘겨 기울이면 모래가 낮은 쪽으로 쏠립니다.
-- **꾹 누르면 시간 표시** — 화면을 누르고 있는 동안 정확한 `HH : MM : SS`가 나타납니다.
-- **빠른 프리셋** — `1m / 3m / 5m / 10m / 25m / 1h` 한 번 탭으로 시·분·초가 채워집니다.
-- **일시정지/재개** — `P A U S E` 후 남은 시간과 잔여 비율을 표시, `R E S U M E`으로 그 시점부터 다시 카운트다운.
-- **타이머 동안 화면 켜짐** — 실행 상태에서만 `FLAG_KEEP_SCREEN_ON`을 걸고, 일시정지·완료·리셋 즉시 해제.
-- **마지막 시간 기억** — 종료 후 다시 켜도 직전에 시작했던 시·분·초가 그대로 채워져 있습니다.
-- **부드러운 완료음** — 알림 스트림에 세 음짜리 톤을 짧게 울려 진동과 함께 종료를 알립니다. 무음/방해금지 설정을 그대로 따릅니다.
-- **샌드박스 설정 패널**: 중력 감도(0.3x ~ 2.5x), 입자 크기(0.6x ~ 2.2x), 입자 밀도(0.5x ~ 2.0x)를 자유롭게 실시간 조절 (Setup 화면의 S E T T 버튼).
-- **실시간 알고리즘 사운드**: 알고리즘에 기반해 모래알 떨어지는 소리, 모닥불 장작 소리, 파도 소리를 리소스 없이 실시간 PCM 합성 (SOUND 토글).
-- **인터랙티브 장애물 그리기**: 화면을 문질러 임시 장애물 선을 그리면 모래알과 물보라가 탄성 물리로 튕겨 나감 (드래그 드로잉).
-- **4가지 비주얼라이저 모드**: 입자 물리 모래시계(Sand), 액체 수면처럼 기울어지는 도트 매트릭스(LED), 슬로싱 파도·버블·스플래시(Water), 타다가 잔불로 꺼지는 모닥불(Fire)을 탑재.
+- **모래가 곧 시계** — 시간이 흐른 만큼만 알갱이가 목을 지나므로, 위에 남은 알갱이 수가 남은 시간과 늘 맞습니다.
+- **알갱이 2만 개** — 하나하나 떨어지고 쌓이며, 비탈이 가팔라지면 무너집니다.
+- **유리** — OpenGL ES 3.0으로 뒤의 벽을 꺾어 보이고, 창이 비치며, 벽에 그림자가 집니다.
+- **기기를 따르는 움직임** — 기울이면 모래가 쏠리고, 흔들면 튀고, 유리를 문지르면 비켜납니다.
+- **뒤집어서 시작** — 기기를 뒤집거나 '뒤집기'를 누릅니다. 재는 중에 뒤집으면 내려간 모래만큼을 거꾸로 잽니다(설정에서 끌 수 있음).
+- **네 가지 재료** — 모래, 쇠구슬, 움직이면 푸르게 빛나는 밤바다, 떨어지며 식는 불씨.
+- **제시간에 알림** — 화면을 끄거나, 다른 앱을 쓰거나, 프로세스가 죽거나, 기기를 다시 켜도 정확한 알람으로 끝을 알립니다.
+- **1초부터 99시간 59분 59초까지** — 유리에 새긴 1·3·5·10·25·60분을 누르거나 목 양옆의 숫자를 굴려 고릅니다.
+
+권한은 알림, 정확한 알람, 부팅 완료, 진동입니다. 쓰는 까닭은 위의 [Permissions](#permissions) 표에 있습니다.
 
 ### 빌드·릴리즈 절차
 
@@ -182,6 +211,6 @@ All rights reserved unless an explicit license is added.
 [랜딩 페이지](https://jeiel85.github.io/flux-hourglass-android/)와
 [웹 앱](https://jeiel85.github.io/flux-hourglass-android/app/)은 GitHub Pages가
 `main` 브랜치의 `docs/` 폴더를 빌드 없이 그대로 호스팅합니다. 웹 앱은 안드로이드
-앱의 네 가지 모드를 Canvas로 옮긴 것이며, `?t=25m&m=fire`처럼 링크로 타이머를
+1.x의 네 가지 모드를 Canvas로 옮긴 것이며, `?t=25m&m=fire`처럼 링크로 타이머를
 공유할 수 있고 오프라인에서도 동작합니다. 구조와 테스트 방법은 위의
 [Web version](#web-version) 절을 참고하세요.

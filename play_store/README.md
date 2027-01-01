@@ -20,18 +20,12 @@ play_store/
 ├── graphics/
 │   ├── icon-512.png                앱 아이콘 512×512
 │   └── feature-graphic.png         피처 그래픽 1024×500
-├── screenshots/
-│   ├── phone/                      Galaxy S24 캡쳐 (1080×2340, 세로)
-│   │   ├── 01-setup.png
-│   │   ├── 02-running.png
-│   │   ├── 03-time-reveal.png
-│   │   ├── 04-paused.png
-│   │   └── 05-end.png
-│   └── tablet10/                   Lenovo TB320FC 캡쳐 (2560×1600, 가로)
-│       ├── 01-setup.png
-│       ├── 02-preset-5m.png
-│       ├── 03-time-reveal.png
-│       └── 04-paused.png
+├── screenshots/                    ko-KR, en-US 각각 (tools/store/shots.py로 만듦)
+│   └── <lang>/
+│       ├── phone/                  1080×2340 세로 7장
+│       │   └── 01-running … 07-day
+│       └── tablet10/               1600×2560 세로 4장
+│           └── 01-running … 04-paused
 ├── privacy_policy/
 │   ├── privacy_policy_ko.md
 │   └── privacy_policy_en.md
@@ -53,9 +47,17 @@ Play Console 메뉴 → 입력란 → 이 폴더의 파일 매핑.
 | 자세한 설명 (Full description) | `listing/<lang>/full_description.txt` | 4000자 |
 | 앱 아이콘 (App icon) | `graphics/icon-512.png` | 512×512 PNG |
 | 그래픽 추천 이미지 (Feature graphic) | `graphics/feature-graphic.png` | 1024×500 PNG |
-| 휴대전화 스크린샷 | `screenshots/phone/*.png` | 최소 2장, 추천 5–8장 |
+| 휴대전화 스크린샷 | `screenshots/<lang>/phone/*.png` | 7장 |
 | 7인치 태블릿 스크린샷 | (없음) | 선택 — 10인치만 등록 |
-| 10인치 태블릿 스크린샷 | `screenshots/tablet10/*.png` | 선택, 4장 |
+| 10인치 태블릿 스크린샷 | `screenshots/<lang>/tablet10/*.png` | 선택, 4장 |
+
+스크린샷과 피처 그래픽은 앱의 셰이더와 화면 코드로 만듭니다. 화면을 바꾸면 다시 만듭니다.
+
+```powershell
+$env:STORE_FACES = "D:\temp\faces"          # 아무 빈 폴더
+.\gradlew.bat :app:testDebugUnitTest --tests "*StoreFaces*" "-Proborazzi.test.record=true"
+python tools/store/shots.py $env:STORE_FACES  # Chrome, Pillow, numpy 필요
+```
 
 ### 정책 & 신고
 
@@ -63,6 +65,7 @@ Play Console 메뉴 → 입력란 → 이 폴더의 파일 매핑.
 | --- | --- |
 | 개인정보처리방침 URL | `privacy_policy/privacy_policy_<lang>.md` 를 GitHub Pages 등 공개 URL에 게시한 뒤 그 URL 입력 |
 | 콘텐츠 등급 설문 | `content_rating.md` 의 답변 그대로 입력 |
+| 정확한 알람 선언 (2.0부터) | `content_rating.md` 의 "권한 사용 사유" 참고. 알람/타이머 앱으로 답 |
 | 데이터 보안 (Data safety) | `content_rating.md` 의 "데이터 보안" 섹션 참고 |
 | 광고 포함 여부 | 없음 |
 | 타겟 연령 | 13세 이상 / 전체 이용가 |

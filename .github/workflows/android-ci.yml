@@ -35,6 +35,15 @@ jobs:
           base64 -d debug.keystore.base64 > debug.keystore
           ls -la debug.keystore
 
+      # Robolectric downloads its Android jars while the tests run, outside Gradle's
+      # cache and without retries, so one failed request to Maven fails the build.
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/**/*.kt') }}
+          restore-keys: robolectric-
+
       - name: Run unit tests
         run: ./gradlew test
 
@@ -107,6 +116,14 @@ jobs:
           # Bounded adb calls, one retry after an adb transport drop, and
           # diagnostics on failure; see the script's header.
           script: bash scripts/ci/smoke-launch.sh
+
+      - name: Upload smoke test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: smoke/*.png
+          if-no-files-found: ignore
 
       - name: Upload emulator crash data
         if: failure()
