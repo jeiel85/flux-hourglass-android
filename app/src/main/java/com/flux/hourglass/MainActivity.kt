@@ -70,6 +70,17 @@ class MainActivity : ComponentActivity(), Deeds {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
+        val main = android.os.Handler(android.os.Looper.getMainLooper()); val born = SystemClock.uptimeMillis()
+        Thread({
+            while (true) {
+                val at = SystemClock.uptimeMillis(); val l = java.util.concurrent.CountDownLatch(1); main.post { l.countDown() }
+                if (!l.await(700, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    val s = android.os.Looper.getMainLooper().thread.stackTrace.take(16).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName }
+                    l.await(); Log.i("Probe", "MAIN ${at - born}ms에 ${SystemClock.uptimeMillis() - at}ms 막힘: $s")
+                }
+                Thread.sleep(100)
+            }
+        }, "probe").start()
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         settings = savedInstanceState?.getBoolean("settings") ?: false; learned = prefs.getBoolean("learned", false)
         chime = Chime(this); before = timer.run.value.phase

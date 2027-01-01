@@ -11,6 +11,8 @@
 # device" until GitHub's 6 h job limit. adb never gives up on its own.
 
 set -u
+for i in $(seq 1 "${HOGS:-0}"); do (while :; do :; done) & done
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
 
 # 시험판은 배포판 옆에 깔리도록 패키지 이름에 .debug가 붙는다. 액티비티의 클래스 이름은 그대로다.
 PKG=com.flux.hourglass.debug
@@ -103,6 +105,7 @@ notified() {
 # default one-minute timer, kill the process, turn the screen off, force Doze,
 # and look for the notification.
 check_timer() {
+  sleep 25; echo "=== PROBE hogs=$HOGS"; adbt 30 logcat -d -v time -s Probe:I Glass:V ActivityManager:E | cut -c7-900; echo "=== PROBE END"
   adbt 30 logcat -d -s Glass:E AndroidRuntime:E | grep -E "Glass|FATAL" && fail "the glass could not be drawn"
   shot 1-setup
   tap "Flip"

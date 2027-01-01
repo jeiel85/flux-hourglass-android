@@ -103,7 +103,9 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     fun jolt(power: Float) { if (ready) { wake(); queueEvent { scene.jolt(power); pace = Pace.BUSY } } }
     private fun wake() { calmFrom = System.nanoTime(); beat() }
 
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) { try { renderer.start(); post { made = true; beat() } } catch (e: IllegalStateException) { fail(e) } }
+    private var drawn = 0
+    override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, w: Int, h: Int) { val t = SystemClock.uptimeMillis(); super.surfaceChanged(holder, format, w, h); Log.i("Probe", "surfaceChanged ${w}x$h ${SystemClock.uptimeMillis() - t}ms") }
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) { try { val t = SystemClock.uptimeMillis(); renderer.start(); android.opengl.GLES30.glFinish(); Log.i("Probe", "GL 준비 ${SystemClock.uptimeMillis() - t}ms"); post { made = true; beat() } } catch (e: IllegalStateException) { fail(e) } }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         if (broken) return
@@ -128,6 +130,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
             scene.kind == 3 -> Pace.EMBER
             else -> Pace.STILL
         }
+        if (drawn < 400) { val t1 = SystemClock.elapsedRealtimeNanos(); android.opengl.GLES30.glFinish(); val t2 = SystemClock.elapsedRealtimeNanos(); if (drawn++ < 6 || drawn % 25 == 0) Log.i("Probe", "그림 $drawn: 셈+명령 ${(t1 - at) / 1000000}ms 마치기 ${(t2 - t1) / 1000000}ms 품 $quality") }
         watch(dt, sums)
     }
 
