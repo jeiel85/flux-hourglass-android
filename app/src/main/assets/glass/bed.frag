@@ -12,13 +12,15 @@ void main() {
         vec2 a = turnTo(s + up * into, uTurn), b = turnTo(s + up * away, uTurn); float ra = inner(a.y), rb = inner(b.y);
         into = sqrt(max(0., ra * ra - a.x * a.x)); away = -sqrt(max(0., rb * rb - b.x * b.x));
     }
-    into += .010; away -= .010;
+    float back = away + .0005; into += .010; away -= .010;
     float z = into, stride = (into - away) / 22., hit = -9., last = z;
     for (int i = 0; i < 23; i++) {
         vec3 p = vec3(turnTo(s + up * z, uTurn), z);
         if (length(p.xz) < inner(p.y) + .002 && buried(p) > 0.) { hit = z; break; }
         last = z; z -= stride;
     }
+    // 바닥에 얇게 깔린 모래는 걸음 사이로 빠진다. 뒤쪽 유리에 닿는 자리가 모래 속이면 그 앞에 겉면이 있다.
+    if (hit < -8.) { vec3 p = vec3(turnTo(s + up * back, uTurn), back); if (abs(length(p.xz) - inner(p.y)) < .002 && buried(p) > 0.) { hit = back; last = min(back + stride, into); } }
     if (hit < -8.) discard;
     for (int i = 0; i < 5; i++) { float m = (hit + last) * .5; vec3 p = vec3(turnTo(s + up * m, uTurn), m); if (length(p.xz) < inner(p.y) + .002 && buried(p) > 0.) hit = m; else last = m; }
     vec3 p = vec3(turnTo(s + up * hit, uTurn), hit);
