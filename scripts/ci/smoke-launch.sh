@@ -100,11 +100,20 @@ check_timer() {
   sleep 1
   [ -z "$(adbt 30 shell pidof "$PKG" | tr -d '\r')" ] && echo "Process is gone." || echo "::warning::the process survived am kill"
   adbt 30 shell input keyevent KEYCODE_SLEEP
-  adbt 30 shell dumpsys deviceidle force-idle
+  # Doze is off on this emulator image until it is enabled, and a charging device
+  # never enters it.
+  adbt 30 shell dumpsys battery unplug
+  adbt 30 shell dumpsys deviceidle enable deep
+  adbt 30 shell dumpsys deviceidle force-idle deep
+  [ "$(adbt 30 shell dumpsys deviceidle get deep | tr -d '\r')" = IDLE ] || fail "could not force Doze"
   notified end_sound 90 || fail "the end was not announced within 90 s of a one-minute timer"
-  echo "The end was announced."
-  adbt 30 logcat -d -v time -s Hourglass:I Glass:I
+  echo "The end was announced. Doze was $(adbt 30 shell dumpsys deviceidle get deep | tr -d '\r')."
+  adbt 30 logcat -d -v time -s Hourglass:I Glass:I | tee app.txt
+  local late
+  late=$(sed -n 's/.*어긋남=\(-\{0,1\}[0-9]*\)ms.*/\1/p' app.txt | tail -n 1)
+  [ -n "$late" ] && [ "$late" -ge 0 ] && [ "$late" -le 2000 ] || fail "the alarm was late by ${late:-?} ms"
   adbt 30 shell dumpsys deviceidle unforce > /dev/null
+  adbt 30 shell dumpsys battery reset
   adbt 30 shell input keyevent KEYCODE_WAKEUP
   adbt 30 shell wm dismiss-keyguard
   adbt 60 shell am start -W -n "$PKG/$ACTIVITY" > /dev/null

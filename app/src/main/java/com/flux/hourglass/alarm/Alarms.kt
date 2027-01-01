@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.flux.hourglass.timer.Phase
 import com.flux.hourglass.timer.Timer
@@ -38,7 +39,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             END -> {
                 val ended = timer.check(); val run = timer.run.value
-                Log.i("Hourglass", "알람 도착: 끝남=$ended 화면=${timer.visible} 상태=${run.phase}")
+                Log.i("Hourglass", "알람 도착: 끝남=$ended 화면=${timer.visible} 상태=${run.phase} 어긋남=${SystemClock.elapsedRealtime() - run.endAt}ms")
                 if (ended && !timer.visible) Notices.ended(context, this) else if (run.phase == Phase.RUNNING) Alarms.set(context, run.endAt)
             }
             PAUSE -> timer.pause()
