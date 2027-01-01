@@ -59,7 +59,9 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
     /** 모래가 떨어지는 쪽(유리 기준) */
     var downX = 0f; private set
     var downY = -1f; private set
-    /** 움직이는 것이 하나도 없는지. 그리는 쪽이 쉬엄쉬엄 그려도 된다. */
+    /** 유리도 눈길도 가만히 있고 모래만 흐르는지. 그리는 쪽이 장수를 줄여도 된다. */
+    var calm = false; private set
+    /** 움직이는 것이 하나도 없는지. 그리는 쪽이 거의 그리지 않아도 된다. */
     var still = false; private set
     /** 이번 장면에 모래가 내는 소리의 세기: 흐르는 것과 구르는 것 */
     var rush = 0f; private set
@@ -112,7 +114,8 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
         if (run.phase == Phase.DONE && phase == Phase.RUNNING) gleaming = 0f
         gleaming += step; gleam = if (gleaming < 3.2f) -1.35f + (gleaming % 1.6f) / 1.6f * 2.9f else -2f
         phase = run.phase; first = false
-        still = !turning && s.moving() == 0 && s.flying() == 0 && flow < 0.01f && gleam < -1.9f && abs(aside - w.aside) < 1e-3f && abs(leanX - pose.leanX) + abs(leanY - pose.leanY) < 0.004f
+        calm = !turning && gleam < -1.9f && abs(aside - w.aside) < 1e-3f && abs(day - (if (w.day) 1f else 0f)) < 1e-3f && abs(leanX - pose.leanX) + abs(leanY - pose.leanY) < 0.004f
+        still = calm && s.moving() == 0 && s.flying() == 0 && flow < 0.01f
     }
 
     /** 손가락이 유리를 문지른 자리(유리 좌표)와 움직인 빠르기. */

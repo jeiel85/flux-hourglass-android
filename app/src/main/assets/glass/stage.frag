@@ -1,5 +1,6 @@
 // 벽, 그림자, 유리, 그 안의 모래를 한 장으로 모은다.
 uniform sampler2D uSand;     // 모래 판(밉맵 있음)
+uniform sampler2D uPlaster;  // 회벽의 결(plaster.frag). 한 장을 넘으면 뒤집어 잇는다
 uniform float uGleam;        // 끝났을 때 유리를 훑고 지나가는 빛의 자리(-1이면 없음)
 uniform float uBloom;
 out vec4 color;
@@ -21,9 +22,7 @@ float shadowOf(vec2 g) {
 vec3 wall(vec2 s) {
     vec2 r = turnTo(s, uRoom);
     float pool = exp(-dot((r - vec2(-.20, .34)) * vec2(1.05, .74), (r - vec2(-.20, .34)) * vec2(1.05, .74)) * 1.25);
-    // 회벽의 잔결. 옆빛이라 결이 드러난다.
-    float a = noise(r * 21.) + .5 * noise(r * 47. + 3.) + .25 * noise(r * 131.), b = noise((r + vec2(-.006, .005)) * 21.) + .5 * noise((r + vec2(-.006, .005)) * 47. + 3.) + .25 * noise((r + vec2(-.0024, .002)) * 131.);
-    float plaster = 1. + (a - b) * .30 + (noise(r * 3.1) - .5) * .09;
+    float plaster = textureLod(uPlaster, r / PLASTER + .5, max(0., log2(2048. / PLASTER / uEye.z))).r * 2.;
     vec3 k = keyDir(); vec2 off = k.xy / k.z * FAR;
     vec2 from = turnTo(turnBack(r + off * vec2(.62, .42), uRoom), uTurn);
     float shade = mix(1., shadowOf(from), uWall.z);

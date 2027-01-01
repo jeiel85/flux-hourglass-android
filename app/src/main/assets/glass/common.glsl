@@ -11,7 +11,7 @@ uniform int uKind;            // 0 모래, 1 쇠구슬, 2 밤바다, 3 불씨
 uniform vec3 uHueA, uHueB, uHueC;
 uniform vec4 uWall;           // 벽의 밝기(빛 닿는 곳, 먼 곳), 그림자 세기, 노출
 #define PI 3.14159265
-const float WIDE = .398, BELLY = .530, END = .938, NECK = .0165, GATE = .020, SKIN = .0125;
+const float WIDE = .398, BELLY = .530, END = .938, NECK = .0165, GATE = .020, SKIN = .0125, PLASTER = 2.4;   // PLASTER: 구워 둔 회벽 무늬 한 장의 너비
 
 float sq(float x) { return x * x; }
 float pw(float x, float p) { return pow(max(x, 0.), p); }   // pow는 밑이 음수면 값이 정해지지 않는다

@@ -47,9 +47,9 @@ class GlassRenderer(private val assets: AssetManager) {
     private lateinit var bed: Program; private lateinit var grain: Program; private lateinit var stage: Program
     private lateinit var all: Crowd; private lateinit var skin: Crowd
     private var none = 0; private var deep = false
-    private var sand = 0; private var depth = 0; private var board = 0; private var dens = 0; private var tops = 0
+    private var sand = 0; private var depth = 0; private var board = 0; private var dens = 0; private var tops = 0; private var plaster = 0
     private var width = 0; private var height = 0
-    private var of: SandSim? = null
+    private var of: SandSim? = null; private var skipped = 0
     private var body = FloatArray(0); private val face = FloatArray(SKIN * SandSim.STRIDE); private var thick = ByteArray(0); private var thickBuffer = ByteBuffer.allocateDirect(1)
     private val high = FloatArray(2 * SandSim.TOPS); private val highBuffer = ByteBuffer.allocateDirect(high.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
@@ -61,7 +61,19 @@ class GlassRenderer(private val assets: AssetManager) {
         bed = program("quad.vert", "bed.frag"); grain = program("grain.vert", "grain.frag"); stage = program("quad.vert", "stage.frag")
         all = Crowd(); skin = Crowd(); none = IntArray(1).also { glGenVertexArrays(1, it, 0) }[0]
         dens = texture(GL_LINEAR); tops = texture(GL_LINEAR); glTexStorage2D(GL_TEXTURE_2D, 1, GL_R16F, SandSim.TOPS, 2)
-        glDisable(GL_BLEND); glDisable(GL_CULL_FACE)
+        glDisable(GL_BLEND); glDisable(GL_CULL_FACE); plaster = bakePlaster()
+    }
+
+    /** 벽의 결은 늘 같아서 한 번만 구워 둔다. 장면마다 셈하면 그리는 품의 큰 몫을 여기에 쓴다. */
+    private fun bakePlaster(): Int {
+        val p = program("quad.vert", "plaster.frag"); val t = texture(GL_LINEAR_MIPMAP_NEAREST); val fbo = IntArray(1).also { glGenFramebuffers(1, it, 0) }
+        for (k in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, k, GL_MIRRORED_REPEAT)
+        glTexStorage2D(GL_TEXTURE_2D, 12, GL_R8, BAKED, BAKED)
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo[0]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0)
+        check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "벽의 결을 구울 판을 만들지 못함" }
+        glViewport(0, 0, BAKED, BAKED); glBindVertexArray(none); glUseProgram(p.id); p.set("uRes", BAKED.toFloat(), BAKED.toFloat()); glDrawArrays(GL_TRIANGLES, 0, 3)
+        glGenerateMipmap(GL_TEXTURE_2D); glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(1, fbo, 0); glDeleteProgram(p.id)
+        return t
     }
 
     private fun texture(small: Int): Int {
@@ -106,18 +118,20 @@ class GlassRenderer(private val assets: AssetManager) {
         glDisable(GL_DEPTH_TEST); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, intArrayOf(GL_DEPTH_ATTACHMENT), 0)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sand); glGenerateMipmap(GL_TEXTURE_2D)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); glBindVertexArray(none)
-        use(stage); stage.set("uSand", 0); stage.set("uGleam", s.gleam); stage.set("uBloom", if (s.kind >= 2) 1f else 0f); glDrawArrays(GL_TRIANGLES, 0, 3)
+        use(stage); stage.set("uSand", 0); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, plaster); stage.set("uPlaster", 3); stage.set("uGleam", s.gleam); stage.set("uBloom", if (s.kind >= 2) 1f else 0f); glDrawArrays(GL_TRIANGLES, 0, 3)
     }
 
     private fun load(sim: SandSim) {
         val w = sim.densityWidth(); val h = sim.densityHeight()
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, dens); glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
         if (of !== sim) {
-            of = sim; body = FloatArray(sim.max * SandSim.STRIDE); thick = ByteArray(w * h); thickBuffer = ByteBuffer.allocateDirect(w * h)
+            of = sim; sim.changed = 1000; body = FloatArray(sim.max * SandSim.STRIDE); thick = ByteArray(w * h); thickBuffer = ByteBuffer.allocateDirect(w * h)
             glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, null)
         }
         all.put(body, sim.pack(body)); skin.put(face, sim.packSurface(face, 5))
-        sim.density(thick); thickBuffer.clear(); thickBuffer.put(thick); thickBuffer.position(0)
+        // 알갱이 몇이 옮겨 앉은 것은 몇 장 모아 한 번에 잰다.
+        if (sim.changed == 0 || sim.changed < 40 && ++skipped < 4) return
+        sim.changed = 0; skipped = 0; sim.density(thick); thickBuffer.clear(); thickBuffer.put(thick); thickBuffer.position(0)
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, thickBuffer)
         sim.tops(high); highBuffer.clear(); highBuffer.put(high); highBuffer.position(0); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tops); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SandSim.TOPS, 2, GL_RED, GL_FLOAT, highBuffer)
     }
@@ -136,7 +150,7 @@ class GlassRenderer(private val assets: AssetManager) {
     }
 
     companion object {
-        private const val SKIN = 12000
+        private const val SKIN = 12000; private const val BAKED = 2048
         /** 겉면의 알갱이 하나를 둘레에 몇 번 옮겨 심을지. 둘레를 다 채울 만큼 심되, 모두 10만을 넘지 않는다. */
         private fun copies(count: Int, pitch: Float) = min(1.32f / pitch, 100_000f / count.coerceAtLeast(1)).coerceAtLeast(16f).roundToInt()
         /** 유리 단위 하나의 길이(px). 유리가 화면에 꽉 차게 잡는다. */

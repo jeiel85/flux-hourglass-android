@@ -62,6 +62,14 @@ class SceneTest {
         run = run.start(2_000, 1_100, c); play(1_300); assertEquals(1 - before, scene.upper); assertTrue(upright()); assertTrue(s.countIn(scene.upper) > s.count() * 0.8)
     }
 
+    /** 그리는 쪽이 장수를 줄여도 되는 때. 뒤집히거나 기울거나 벽이 바뀌는 동안은 아니다. */
+    @Test fun onlyTheFlowingSandIsCalm() {
+        play(200); run = run.start(60_000, 1_100, c); play(600); assertTrue("뒤집는 중", !scene.calm)
+        play(6_000); assertTrue("모래만 흐른다", scene.calm); assertTrue(!scene.still)
+        pose = Pose(0f, 0.4f, 0f); play(48); assertTrue("기울이는 중", !scene.calm); play(3_000); assertTrue(scene.calm)
+        day = true; play(48); assertTrue("벽이 밝아지는 중", !scene.calm); play(3_000); assertTrue(scene.calm)
+    }
+
     @Test fun turningTheDeviceOverSwapsTheRooms() {
         play(200); run = run.start(60_000, 1_100, c); play(21_100); val up = scene.upper; val fallen = s.countIn(1 - up); val turn = scene.turn
         // 기기가 거꾸로 선다. 화면 속 유리는 그대로이고 방만 뒤바뀐다.
@@ -74,6 +82,7 @@ class SceneTest {
         // 옆으로 누운 모래가 쏠려 내려앉는 데 몇 초 걸린다. 다 멎으면 그리는 쪽이 쉰다.
         play(4_000); assertTrue("아직 구르는 것 ${s.rolled}", s.rolled < s.count() * 0.03f); play(4_000)
         assertEquals(n, s.countIn(scene.upper)); assertEquals(PI.toFloat() / 2, abs(wrap(scene.turn)), 1e-3f); assertTrue("눕힌 유리가 화면에 들어온다", scene.zoom < 0.47f); assertEquals(0f, scene.flow, 0.01f); assertTrue(scene.still)
+        s.changed = 0; play(500); assertEquals("멎은 모래는 다시 잴 것이 없다", 0, s.changed)
         run = run.resume(650, c); play(1_500); assertTrue(upright()); assertEquals(1f, scene.zoom, 0.02f); assertTrue(abs(s.countIn(scene.upper) - expected()) <= 8)
     }
 

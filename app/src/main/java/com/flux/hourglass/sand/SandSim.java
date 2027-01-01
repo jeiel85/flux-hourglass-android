@@ -30,6 +30,8 @@ public final class SandSim {
     public final float[] x, y, vx, vy;
     /** 알갱이마다 다른 값(0~1), 마지막으로 움직인 뒤 식은 정도(1=방금), 목을 지난 뒤 식은 정도(1=아직 안 지남). */
     public final float[] seed, stir, heat;
+    /** 칸 한가운데에서 비켜 앉는 거리. 씨앗에서 한 번만 셈해 둔다. 알갱이가 벌집무늬로 늘어서 보이지 않게 한다. */
+    private final float[] offX, offY;
     private final int[] cell;
     private final byte[] side, run;
     private final boolean[] awake;
@@ -50,6 +52,8 @@ public final class SandSim {
     /** 이번 걸음에서 구른 알갱이 수. */
     public int rolled;
     public float stirFade = 1.1f, heatFade = 0.16f;
+    /** 칸이 바뀐 횟수. 그리는 쪽이 칸 그림과 겉면을 다시 잴지 정하고 0으로 되돌린다. */
+    public int changed;
 
     public SandSim(int max, float pitch) {
         this.max = max; this.pitch = pitch; rowH = pitch * 0.8660254f;
@@ -57,7 +61,7 @@ public final class SandSim {
         rows = 2 * ((int) Math.ceil(Glass.END / rowH) + 4);
         grid = new int[cols * rows]; softSum = new int[grid.length]; softAll = new int[grid.length];
         x = new float[max]; y = new float[max]; vx = new float[max]; vy = new float[max];
-        seed = new float[max]; stir = new float[max]; heat = new float[max];
+        offX = new float[max]; offY = new float[max]; seed = new float[max]; stir = new float[max]; heat = new float[max];
         cell = new int[max]; side = new byte[max]; run = new byte[max]; awake = new boolean[max]; slot = new int[max]; active = new int[max]; air = new int[max];
         for (int p = 0; p < 2; p++) {
             // 30도 간격의 열두 방향. 짝수는 맞닿은 칸, 홀수는 그 사이로 한 칸 건너뛴 칸.
@@ -98,7 +102,7 @@ public final class SandSim {
     public int moving() { return actives; }
     public boolean isFlying(int g) { return cell[g] < 0; }
 
-    public void clear() { for (int g = 0; g < count; g++) if (cell[g] >= 0) grid[cell[g]] = EMPTY; count = 0; actives = 0; airs = 0; perSide[0] = perSide[1] = 0; }
+    public void clear() { changed += 1000; for (int g = 0; g < count; g++) if (cell[g] >= 0) grid[cell[g]] = EMPTY; count = 0; actives = 0; airs = 0; perSide[0] = perSide[1] = 0; }
 
     /**
      * 방 [room]에 알갱이 [n]개를 이미 쌓인 모양으로 놓는다. [cone]이 양수면 가운데가 솟은 더미, 음수면 가운데가 꺼진 웅덩이.
@@ -120,7 +124,7 @@ public final class SandSim {
     }
 
     private int birth(int room) {
-        int g = count++; seed[g] = random(); stir[g] = 0; heat[g] = 1; side[g] = (byte) room; run[g] = 0; awake[g] = false; cell[g] = -1; perSide[room]++; vx[g] = vy[g] = 0;
+        int g = count++; seed[g] = random(); offX[g] = offset(seed[g] * 97.13f); offY[g] = offset(seed[g] * 411.7f); stir[g] = 0; heat[g] = 1; side[g] = (byte) room; run[g] = 0; awake[g] = false; cell[g] = -1; perSide[room]++; vx[g] = vy[g] = 0;
         return g;
     }
 
@@ -142,9 +146,9 @@ public final class SandSim {
 
     private void remove(int g) {
         unlist(g); if (cell[g] >= 0) { wakeAround(cell[g]); grid[cell[g]] = EMPTY; }
-        perSide[side[g]]--;
+        perSide[side[g]]--; changed++;
         int l = --count; if (l == g) return;
-        x[g] = x[l]; y[g] = y[l]; vx[g] = vx[l]; vy[g] = vy[l]; seed[g] = seed[l]; stir[g] = stir[l]; heat[g] = heat[l]; side[g] = side[l]; run[g] = run[l]; awake[g] = awake[l]; cell[g] = cell[l];
+        x[g] = x[l]; y[g] = y[l]; vx[g] = vx[l]; vy[g] = vy[l]; seed[g] = seed[l]; offX[g] = offX[l]; offY[g] = offY[l]; stir[g] = stir[l]; heat[g] = heat[l]; side[g] = side[l]; run[g] = run[l]; awake[g] = awake[l]; cell[g] = cell[l];
         slot[g] = slot[l];
         if (cell[g] >= 0) { grid[cell[g]] = g; if (awake[g]) active[slot[g]] = g; } else air[slot[g]] = g;
     }
@@ -193,7 +197,7 @@ public final class SandSim {
         }
     }
 
-    private void aim(float ax, float ay) {
+    private void aim(float ax, float ay) { changed += 1000;
         gx = ax; gy = ay; float a = (float) Math.atan2(ay, ax);
         for (int k = 0; k < 12; k++) { lean[k] = (float) Math.cos(k * Math.PI / 6 - a); order[k] = k; }
         for (int i = 1; i < 12; i++) { int k = order[i], j = i - 1; while (j >= 0 && lean[order[j]] < lean[k]) { order[j + 1] = order[j]; j--; } order[j + 1] = k; }
@@ -224,8 +228,9 @@ public final class SandSim {
         }
     }
 
-    private float tx(int g) { float s = seed[g] * 97.13f; return cx(cell[g]) + (s - (float) Math.floor(s) - 0.5f) * pitch * 0.62f; }
-    private float ty(int g) { float s = seed[g] * 411.7f; return cy(cell[g]) + (s - (float) Math.floor(s) - 0.5f) * pitch * 0.62f; }
+    private float offset(float s) { return (s - (float) Math.floor(s) - 0.5f) * pitch * 0.62f; }
+    private float tx(int g) { return cx(cell[g]) + offX[g]; }
+    private float ty(int g) { return cy(cell[g]) + offY[g]; }
 
     private void wakeSurface() {
         for (int g = 0; g < count; g++) {
@@ -235,8 +240,8 @@ public final class SandSim {
     }
     private void wake(int g) { if (!awake[g]) { awake[g] = true; slot[g] = actives; active[actives++] = g; run[g] = 0; } }
     private void wakeAround(int c) { int[] o = off[row(c) & 1]; for (int k = 0; k < 12; k++) { int g = grid[c + o[k]]; if (g >= 0) wake(g); } }
-    private void seat(int g, int c) { cell[g] = c; grid[c] = g; }
-    private void unseat(int g) { int c = cell[g]; unlist(g); grid[c] = EMPTY; cell[g] = -1; wakeAround(c); }
+    private void seat(int g, int c) { cell[g] = c; grid[c] = g; changed++; }
+    private void unseat(int g) { int c = cell[g]; unlist(g); grid[c] = EMPTY; cell[g] = -1; changed++; wakeAround(c); }
     private void fly(int g) { cell[g] = -1; slot[g] = airs; air[airs++] = g; }
 
     private void settleStep() {

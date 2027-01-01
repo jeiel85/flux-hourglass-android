@@ -27,6 +27,9 @@ function shot(data, o) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dw, dh, 0, gl.RED, gl.UNSIGNED_BYTE, raw.subarray(at0 + (n + m) * 32)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
   const tops = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tops); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 128, 2, 0, gl.RED, gl.FLOAT, new Float32Array(raw.slice(24, at0).buffer));
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  const plaster = gl.createTexture(), oven = gl.createFramebuffer(), baker = program('quad.vert', 'plaster.frag'); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, plaster); gl.texStorage2D(gl.TEXTURE_2D, 12, gl.R8, 2048, 2048);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.MIRRORED_REPEAT);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, oven); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, plaster, 0); gl.viewport(0, 0, 2048, 2048); gl.bindVertexArray(none); gl.useProgram(baker); gl.uniform2f(gl.getUniformLocation(baker, 'uRes'), 2048, 2048); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.generateMipmap(gl.TEXTURE_2D);
   const q = o.q || 1, sw = Math.round(W * q), sh = Math.round(H * q);
   const sand = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sand); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(sw, sh))), deep ? gl.RGBA16F : gl.RGBA8, sw, sh);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -47,7 +50,7 @@ function shot(data, o) {
   gl.uniform1i(u('uPart'), 0); gl.bindVertexArray(all); gl.drawArrays(gl.POINTS, 0, n);
   if ((o.flow ?? 0.5) > 0) { gl.uniform1i(u('uPart'), 2); gl.bindVertexArray(none); gl.drawArrays(gl.POINTS, 0, 5200); }
   gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.generateMipmap(gl.TEXTURE_2D);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.bindVertexArray(none); u = use(stage, W, H, 1); gl.uniform1i(u('uSand'), 0); gl.uniform1f(u('uGleam'), o.gleam ?? -2); gl.uniform1f(u('uBloom'), (o.kind || 0) >= 2 ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.bindVertexArray(none); u = use(stage, W, H, 1); gl.uniform1i(u('uSand'), 0); gl.uniform1i(u('uPlaster'), 3); gl.uniform1f(u('uGleam'), o.gleam ?? -2); gl.uniform1f(u('uBloom'), (o.kind || 0) >= 2 ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   const e = gl.getError(); if (e) say('GL 오류 ' + e);
 }
 // 견본용 글자. 앱에서는 Compose가 그린다. mm:12,ss:48처럼 준다.
