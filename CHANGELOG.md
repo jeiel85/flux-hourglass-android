@@ -20,7 +20,7 @@ The Android app is rebuilt from scratch. The web version is unchanged.
 - **Choice of end signal**: sound and vibration, vibration only, or silent. Korean and English text.
 
 ### Changed
-- **The four modes became four fillings of the same glass**: LED is now steel beads, Water is night sea that glows where it moves, Fire is embers that cool as they fall. The saved choice carries over.
+- **The four modes became four fillings of the same glass**: LED is now steel beads, Water is night sea that glows where it moves, Fire is embers that cool as they fall and glow again when turned back up. The saved choice carries over.
 - **Pausing lays the glass on its side**; the digits move to where the neck's colon was.
 - **Rubbing the glass moves the grains** in place of drawing barrier lines.
 - The last duration, filling, tilt sensitivity and grain size from 1.x carry over.

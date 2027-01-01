@@ -52,6 +52,9 @@ public final class SandSim {
     /** 이번 걸음에서 구른 알갱이 수. */
     public int rolled;
     public float stirFade = 1.1f, heatFade = 0.16f;
+    /** 식은 알갱이가 다시 달아오르는 방. 0이나 1, 둘 다면 BOTH, 없으면 NEITHER. */
+    public static final int BOTH = 2, NEITHER = -1;
+    public int warm = NEITHER;
     /** 칸이 바뀐 횟수. 그리는 쪽이 칸 그림과 겉면을 다시 잴지 정하고 0으로 되돌린다. */
     public int changed;
 
@@ -97,6 +100,8 @@ public final class SandSim {
     public int count() { return count; }
     /** 그 방에 있는 알갱이 수. 날고 있는 것도 그 방에 든다. */
     public int countIn(int room) { return perSide[room]; }
+    /** 알갱이가 있는 방. 0은 아래(-y), 1은 위(+y). */
+    public int roomOf(int g) { return side[g]; }
     public int capacity(int room) { return nearNeck[room].length; }
     public int flying() { return airs; }
     public int moving() { return actives; }
@@ -209,7 +214,11 @@ public final class SandSim {
         float len = (float) Math.hypot(ax, ay); if (len > 1e-4f) { ax /= len; ay /= len; if (ax * gx + ay * gy < 0.99999f) aim(ax, ay); }
         if (gx * wokeX + gy * wokeY < 0.9996f) { wokeX = gx; wokeY = gy; wakeSurface(); }
         float f = (float) Math.exp(-dt * stirFade), h = (float) Math.exp(-dt * heatFade);
-        for (int g = 0; g < count; g++) { stir[g] *= f; if (heat[g] < 1f) heat[g] *= h; }
+        for (int g = 0; g < count; g++) {
+            stir[g] *= f; if (heat[g] >= 1f) continue;
+            // 달아오르다 저마다 다른 때에 본래 빛으로 넘어간다. 한꺼번에 켜지지 않고 번지듯 살아난다.
+            if (warm == BOTH || warm == side[g]) { heat[g] += dt * 0.5f; if (heat[g] > 0.30f + 0.55f * seed[g]) heat[g] = 1f; } else heat[g] *= h;
+        }
         // 크게 무너지는 동안에는 더 자주 셈한다. 평소에는 가늘게 흐를 뿐이라 적게 셈해도 된다.
         carry += dt * (slump ? 1400 : 190) * Math.min(1.5f, 0.4f + 0.6f * pull); int n = (int) carry; carry -= n; n = Math.min(n, 24);
         for (int i = 0; i < n; i++) settleStep();

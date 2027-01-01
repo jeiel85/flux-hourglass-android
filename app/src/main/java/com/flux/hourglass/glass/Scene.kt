@@ -109,6 +109,7 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
 
         val s = stuff(w) ?: return
         measure(s, w, remaining, turning, step)
+        s.warm = when (run.phase) { Phase.SETUP -> SandSim.BOTH; Phase.RUNNING -> upper; else -> SandSim.NEITHER }
         s.step(step, downX, downY, 1f)
         rush = flow; slide = (s.landed * 0.4f + s.rolled) / s.max
         if (run.phase == Phase.DONE && phase == Phase.RUNNING) gleaming = 0f

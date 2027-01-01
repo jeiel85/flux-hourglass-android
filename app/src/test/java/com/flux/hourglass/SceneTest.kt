@@ -70,6 +70,15 @@ class SceneTest {
         day = true; play(48); assertTrue("벽이 밝아지는 중", !scene.calm); play(3_000); assertTrue(scene.calm)
     }
 
+    /** 떨어진 불씨는 재로 식는다. 다시 위로 올라가면 달아올라서, 두 번째부터도 처음처럼 환하게 시작한다. */
+    @Test fun embersGlowAgainWhenTurnedUp() {
+        fun cold(room: Int) = (0 until s.count()).count { s.roomOf(it) == room && s.heat[it] < 1f } / s.countIn(room).coerceAtLeast(1).toFloat()
+        kind = 3; setting = 3_000; play(3_000); assertEquals("고를 때는 모두 달아 있다", 0f, cold(0), 0f)
+        run = run.start(3_000, 1_100, c); play(12_000); assertEquals(Phase.DONE, run.phase); assertEquals("다 떨어지면 재가 된다", 1f, cold(1 - scene.upper), 0f)
+        run = run.start(60_000, 1_100, c); play(4_000); assertEquals("위로 올라간 재", 0f, cold(scene.upper), 0f); assertTrue(cold(1 - scene.upper) > 0.9f)
+        play(20_000); val up = scene.upper; pose = Pose(PI.toFloat()); play(450); way = -1; run = run.flip(c); play(4_000); assertEquals(1 - up, scene.upper); assertEquals("기기를 뒤집었을 때", 0f, cold(scene.upper), 0f)
+    }
+
     @Test fun turningTheDeviceOverSwapsTheRooms() {
         play(200); run = run.start(60_000, 1_100, c); play(21_100); val up = scene.upper; val fallen = s.countIn(1 - up); val turn = scene.turn
         // 기기가 거꾸로 선다. 화면 속 유리는 그대로이고 방만 뒤바뀐다.
