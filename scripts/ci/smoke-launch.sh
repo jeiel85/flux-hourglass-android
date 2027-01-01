@@ -63,6 +63,21 @@ tap() {
   adbt 30 shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
 
+# Input: notification channel, seconds to wait. The emulator draws in software,
+# so leaving the app alone can take several seconds.
+notified() {
+  local until=$((SECONDS + $2))
+  while [ "$SECONDS" -lt "$until" ]; do
+    adbt 30 shell dumpsys notification --noredact > notifications.txt 2>/dev/null
+    grep -q "pkg=$PKG.*channel=$1 " notifications.txt && return 0
+    sleep 1
+  done
+  grep -E "pkg=$PKG|userId=.*$PKG" notifications.txt | head -n 20
+  adbt 30 logcat -d -v time -s Hourglass:I Glass:I
+  adbt 30 shell dumpsys activity activities | grep -E "topResumed|$PKG.*(state|visible)" | head -n 8
+  return 1
+}
+
 # Why: the timer's promise is that the end is announced even when the app is
 # gone and the device is asleep. Only a real system can show that, so start the
 # default one-minute timer, kill the process, turn the screen off, force Doze,
@@ -74,29 +89,21 @@ check_timer() {
   sleep 6
   shot 2-running
   adbt 30 shell input keyevent KEYCODE_HOME
-  sleep 3
-  adbt 30 shell dumpsys notification --noredact | grep -q "channel=going" || fail "no time-left notification after leaving the app"
+  notified going 25 || fail "no time-left notification after leaving the app"
   adbt 30 shell am kill "$PKG"
   sleep 1
   [ -z "$(adbt 30 shell pidof "$PKG" | tr -d '\r')" ] && echo "Process is gone." || echo "::warning::the process survived am kill"
   adbt 30 shell input keyevent KEYCODE_SLEEP
   adbt 30 shell dumpsys deviceidle force-idle
-  for _ in $(seq 1 30); do
-    sleep 3
-    if adbt 30 shell dumpsys notification --noredact | grep -q "channel=end_sound"; then
-      echo "The end was announced."
-      adbt 30 logcat -d -v time -s Hourglass:I Glass:I
-      adbt 30 shell dumpsys deviceidle unforce > /dev/null
-      adbt 30 shell input keyevent KEYCODE_WAKEUP
-      adbt 30 shell wm dismiss-keyguard
-      adbt 60 shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
-      sleep 5
-      shot 3-done
-      return
-    fi
-  done
-  adbt 30 logcat -d -v time -s Hourglass:I
-  fail "the end was not announced within 90 s of a one-minute timer"
+  notified end_sound 90 || fail "the end was not announced within 90 s of a one-minute timer"
+  echo "The end was announced."
+  adbt 30 logcat -d -v time -s Hourglass:I Glass:I
+  adbt 30 shell dumpsys deviceidle unforce > /dev/null
+  adbt 30 shell input keyevent KEYCODE_WAKEUP
+  adbt 30 shell wm dismiss-keyguard
+  adbt 60 shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+  sleep 5
+  shot 3-done
 }
 
 adbt 120 wait-for-device || fail "emulator not reachable over adb"
