@@ -13,7 +13,7 @@ import kotlin.math.sin
 
 /**
  * 유리와 모래를 그린다. OpenGL ES 3.0.
- * 순서: 모래의 몸 → 겉면의 알갱이 → 앞면과 나는 알갱이 → 목의 줄기 (여기까지 모래 판) → 벽·그림자·유리.
+ * 순서: 모래의 몸 → 겉면의 알갱이 → 앞면과 나는 알갱이 → 목의 줄기 (여기까지 모래 판) → 번짐(빛나는 재료만) → 벽·그림자·유리.
  * tools/glass/preview.js가 같은 셰이더를 같은 순서로 그린다. 한쪽을 고치면 다른 쪽도 고친다.
  */
 class GlassRenderer(private val assets: AssetManager) {
@@ -44,10 +44,11 @@ class GlassRenderer(private val assets: AssetManager) {
         }
     }
 
-    private lateinit var bed: Program; private lateinit var grain: Program; private lateinit var stage: Program
+    private lateinit var bed: Program; private lateinit var grain: Program; private lateinit var stage: Program; private lateinit var bloom: Program
     private lateinit var all: Crowd; private lateinit var skin: Crowd
     private var none = 0; private var deep = false
     private var sand = 0; private var depth = 0; private var board = 0; private var dens = 0; private var tops = 0; private var plaster = 0
+    private var glow = 0; private var halo = 0
     private var width = 0; private var height = 0
     private var of: SandSim? = null; private var skipped = 0
     private var body = FloatArray(0); private val face = FloatArray(SKIN * SandSim.STRIDE); private var thick = ByteArray(0); private var thickBuffer = ByteBuffer.allocateDirect(1)
@@ -55,10 +56,10 @@ class GlassRenderer(private val assets: AssetManager) {
 
     /** 문맥이 새로 생길 때마다 부른다. 셰이더가 안 되는 기기에서는 예외를 낸다. */
     fun start() {
-        sand = 0; of = null; width = 0
+        sand = 0; glow = 0; of = null; width = 0
         val version = IntArray(2).also { glGetIntegerv(GL_MAJOR_VERSION, it, 0); glGetIntegerv(GL_MINOR_VERSION, it, 1) }; val extra = glGetString(GL_EXTENSIONS).orEmpty()
         deep = version[0] > 3 || version[0] == 3 && version[1] >= 2 || "EXT_color_buffer_half_float" in extra || "EXT_color_buffer_float" in extra
-        bed = program("quad.vert", "bed.frag"); grain = program("grain.vert", "grain.frag"); stage = program("quad.vert", "stage.frag")
+        bed = program("quad.vert", "bed.frag"); grain = program("grain.vert", "grain.frag"); stage = program("quad.vert", "stage.frag"); bloom = program("quad.vert", "glow.frag")
         all = Crowd(); skin = Crowd(); none = IntArray(1).also { glGenVertexArrays(1, it, 0) }[0]
         dens = texture(GL_LINEAR); tops = texture(GL_LINEAR); glTexStorage2D(GL_TEXTURE_2D, 1, GL_R16F, SandSim.TOPS, 2)
         glDisable(GL_BLEND); glDisable(GL_CULL_FACE); plaster = bakePlaster()
@@ -85,13 +86,16 @@ class GlassRenderer(private val assets: AssetManager) {
 
     fun resize(w: Int, h: Int) {
         width = w; height = h
-        if (sand != 0) { glDeleteTextures(1, intArrayOf(sand), 0); glDeleteRenderbuffers(1, intArrayOf(depth), 0); glDeleteFramebuffers(1, intArrayOf(board), 0) }
+        if (sand != 0) { glDeleteTextures(2, intArrayOf(sand, glow), 0); glDeleteRenderbuffers(1, intArrayOf(depth), 0); glDeleteFramebuffers(2, intArrayOf(board, halo), 0) }
         glActiveTexture(GL_TEXTURE0); sand = texture(GL_LINEAR_MIPMAP_LINEAR)
         glTexStorage2D(GL_TEXTURE_2D, 32 - Integer.numberOfLeadingZeros(maxOf(w, h)), if (deep) GL_RGBA16F else GL_RGBA8, w, h)
         board = IntArray(1).also { glGenFramebuffers(1, it, 0) }[0]; depth = IntArray(1).also { glGenRenderbuffers(1, it, 0) }[0]
         glBindFramebuffer(GL_FRAMEBUFFER, board); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sand, 0)
         glBindRenderbuffer(GL_RENDERBUFFER, depth); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth)
         check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "그릴 판을 만들지 못함" }
+        glActiveTexture(GL_TEXTURE4); glow = texture(GL_LINEAR); glTexStorage2D(GL_TEXTURE_2D, 1, if (deep) GL_RGBA16F else GL_RGBA8, soft(w), soft(h))
+        halo = IntArray(1).also { glGenFramebuffers(1, it, 0) }[0]; glBindFramebuffer(GL_FRAMEBUFFER, halo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glow, 0)
+        check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "번짐을 그릴 판을 만들지 못함" }
     }
 
     /** [asideBy]는 유리를 옆으로 비켜 세우는 거리(화면 너비의 몫). */
@@ -117,8 +121,10 @@ class GlassRenderer(private val assets: AssetManager) {
         if (s.flow > 0.01f) { grain.set("uPart", 2); glBindVertexArray(none); glDrawArrays(GL_POINTS, 0, 5200) }
         glDisable(GL_DEPTH_TEST); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, intArrayOf(GL_DEPTH_ATTACHMENT), 0)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sand); glGenerateMipmap(GL_TEXTURE_2D)
-        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); glBindVertexArray(none)
-        use(stage); stage.set("uSand", 0); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, plaster); stage.set("uPlaster", 3); stage.set("uGleam", s.gleam); stage.set("uBloom", if (s.kind >= 2) 1f else 0f); glDrawArrays(GL_TRIANGLES, 0, 3)
+        glBindVertexArray(none); val shines = s.kind >= 2
+        if (shines) { glBindFramebuffer(GL_FRAMEBUFFER, halo); glViewport(0, 0, soft(width), soft(height)); glUseProgram(bloom.id); bloom.set("uRes", soft(width).toFloat(), soft(height).toFloat()); bloom.set("uSand", 0); glDrawArrays(GL_TRIANGLES, 0, 3) }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
+        use(stage); stage.set("uSand", 0); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, plaster); stage.set("uPlaster", 3); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, glow); stage.set("uGlow", 4); stage.set("uGleam", s.gleam); stage.set("uBloom", if (shines) 1f else 0f); glDrawArrays(GL_TRIANGLES, 0, 3)
     }
 
     private fun load(sim: SandSim) {
@@ -153,6 +159,8 @@ class GlassRenderer(private val assets: AssetManager) {
         private const val SKIN = 12000; private const val BAKED = 2048
         /** 겉면의 알갱이 하나를 둘레에 몇 번 옮겨 심을지. 둘레를 다 채울 만큼 심되, 모두 10만을 넘지 않는다. */
         private fun copies(count: Int, pitch: Float) = min(1.32f / pitch, 100_000f / count.coerceAtLeast(1)).coerceAtLeast(16f).roundToInt()
+        /** 번짐을 그리는 판의 크기 */
+        private fun soft(size: Int) = maxOf(1, size / 4)
         /** 유리 단위 하나의 길이(px). 유리가 화면에 꽉 차게 잡는다. */
         fun unit(w: Float, h: Float) = min(h / 2 / Scene.TALL, w / 2 / Scene.WIDE)
     }

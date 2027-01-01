@@ -3,6 +3,7 @@ uniform sampler2D uSand;     // 모래 판(밉맵 있음)
 uniform sampler2D uPlaster;  // 회벽의 결(plaster.frag). 한 장을 넘으면 뒤집어 잇는다
 uniform float uGleam;        // 끝났을 때 유리를 훑고 지나가는 빛의 자리(-1이면 없음)
 uniform float uBloom;
+uniform sampler2D uGlow;     // 스스로 빛나는 알갱이의 번짐(glow.frag)
 out vec4 color;
 const float FAR = .46, N = 1.5;
 
@@ -39,17 +40,6 @@ vec3 beyond(vec2 s, vec2 side, float turn) {
 }
 float fresnel(float c) { return .04 + .96 * pw(1. - c, 5.); }
 
-// 스스로 빛나는 알갱이의 번짐. 여러 자리에서 그 간격만큼 낮은 밉을 읽고, 멀수록 옅게 섞어 가장자리도 잡티도 지지 않게 한다.
-vec3 spread(vec2 uv) {
-    vec3 near = vec3(0), far = vec3(0); float a = hash2(gl_FragCoord.xy) * 1.1, wn = 0., wf = 0.;
-    for (int i = 0; i < 24; i++) {
-        float t = (float(i) + .5) / 24., r = .13 * t * sqrt(t), k = t * t; a += 2.39996;
-        vec3 m = textureLod(uSand, uv + vec2(cos(a), sin(a)) * r / uRes * uRes.y, log2(1. + r * uRes.y * .62)).rgb; float n = k * exp(-r / .0095), f = k * exp(-r / .036);
-        near += max(vec3(0), m - .02) * n; far += max(vec3(0), m - .02) * f; wn += n; wf += f;
-    }
-    return near / wn * .50 + far / wf * .42;
-}
-
 void main() {
     vec2 s = screenAt(gl_FragCoord.xy), g = turnTo(s, uTurn);
     vec3 back = wall(s), c = back;
@@ -82,7 +72,7 @@ void main() {
         c = mix(back, body, cover);
     }
     // 스스로 빛나는 알갱이의 번짐
-    if (uBloom > 0.) c += spread(gl_FragCoord.xy / uRes) * uBloom;
+    if (uBloom > 0.) c += texture(uGlow, gl_FragCoord.xy / uRes).rgb * uBloom;
     c = clean(c) * uWall.w;
     vec2 v = gl_FragCoord.xy / uRes - .5; c *= 1. - .55 * dot(v, v);
     c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);   // 필름처럼 눌러 담기
