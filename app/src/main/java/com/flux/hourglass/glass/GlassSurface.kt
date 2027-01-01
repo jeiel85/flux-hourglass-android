@@ -75,7 +75,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
         gap = if (nanos - calmFrom > CALM) pace.later else pace.soon
         if (nanos - tick >= gap) { tick = nanos; wish = w; now = p; requestRender() }
         // 다음 장까지 먼 때는 화면이 바뀔 때마다 깨어나지 않는다. 기울인 것은 늦어도 이만큼 뒤에 알아챈다.
-        Choreographer.getInstance().postFrameCallbackDelayed(this, ((tick + gap - nanos) / 1_000_000 - 8).coerceIn(0, 40))
+        Choreographer.getInstance().postFrameCallbackDelayed(this, if (gap <= Pace.BUSY.soon) 0 else ((tick + gap - nanos) / 1_000_000 - 14).coerceIn(0, 40))
     }
 
     /** 유리를 문지른다. 자리는 화면의 몫(0~1, y는 위에서 아래로), 빠르기는 초당 화면 높이의 몫. */
