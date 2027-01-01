@@ -1,0 +1,26 @@
+<ko-KR>
+v2.0.0 — 유리 모래시계로 새로 만들었습니다
+
+새로 추가
+• 알갱이 2만 개가 흐르는 유리 모래시계입니다. 위에 남은 모래가 남은 시간입니다.
+• 기기를 뒤집으면 시작합니다. 재는 중에 뒤집으면 거꾸로 잽니다.
+• 화면을 끄거나 다른 앱을 써도 끝나는 때에 알림이 옵니다.
+
+달라진 점
+• 네 가지 모드가 모래, 쇠구슬, 밤바다, 불씨로 바뀌었습니다.
+• 기울기 보정과 알갱이 수 조절, 선 그리기는 뺐습니다. 모래는 유리를 문지르면 움직입니다.
+• 알림과 알람 권한이 늘었습니다. 인터넷 권한은 여전히 없습니다.
+</ko-KR>
+<en-US>
+v2.0.0 — Rebuilt as a glass hourglass
+
+What's new
+• 20,000 grains run through real-looking glass. The sand left on top is the time left.
+• Turn the device over to start. Turn it mid-run to count back.
+• The end is announced with the screen off or in another app.
+
+Changed
+• The four modes are now sand, steel beads, night sea and embers.
+• Tilt calibration, density and drawn lines are gone. Rub the glass to move sand.
+• Adds notification and alarm permissions. Still no internet permission.
+</en-US>

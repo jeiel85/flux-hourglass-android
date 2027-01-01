@@ -1,8 +1,8 @@
 # Flux Hourglass Privacy Policy
 
-Last updated: 2026-05-27
+Last updated: 2027-01-01
 
-Flux Hourglass (the "App") does not collect, store, transmit, or share any personal information from its users.
+Flux Hourglass (the "App") does not collect, transmit, or share any personal information from its users.
 
 ## 1. Data we collect
 
@@ -18,13 +18,18 @@ The App collects **no user data** of any kind.
 
 ## 2. Permissions
 
-The only Android permission the App requests is `VIBRATE`, used solely to play a short vibration pulse when an hourglass timer completes. No identifying information is gathered through this permission.
+Version 2.0 and later declare the permissions below. None of them gives the App access to personal information.
 
-The App does **not** request the `INTERNET` permission and never communicates with any server.
+- `POST_NOTIFICATIONS`: to say that time is up and to show the time left while you use another app. You can refuse it and still use the timer.
+- `USE_EXACT_ALARM` and, on Android 12, `SCHEDULE_EXACT_ALARM`: to announce the end on time even when the screen is off.
+- `RECEIVE_BOOT_COMPLETED`: to set that alarm again after the device restarts.
+- `VIBRATE`: to vibrate when the timer finishes.
 
-## 3. On-device preferences
+The App does **not** request the `INTERNET` permission and never communicates with any server. Accelerometer readings are used to draw the sand and are neither stored nor sent.
 
-For user convenience the App stores **only the last HR / MIN / SEC values you started a timer with** in Android's on-device `Preferences DataStore`. These values are used to pre-fill the picker on next launch and never leave the device. Uninstalling the App removes them.
+## 3. Data kept on your device
+
+The App keeps these in its private storage: your last hours / minutes / seconds and filling, your settings, the running timer (its length and when it ends), and the drawing quality that suits your device. The App itself never sends them anywhere. If you use Android's own backup, Android may include your last time and settings in it; the running timer and drawing quality are left out. Uninstalling the App removes everything.
 
 ## 4. Third-party SDKs
 
