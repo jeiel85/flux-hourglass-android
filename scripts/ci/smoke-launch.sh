@@ -49,11 +49,15 @@ shot() { mkdir -p smoke; adbt 30 exec-out screencap -p > "smoke/$1.png" || true;
 
 # Input: text shown on a button. Taps its centre.
 tap() {
-  adbt 60 shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  local at
+  local at said
+  said=$(adbt 60 shell uiautomator dump /sdcard/ui.xml 2>&1)
   at=$(adbt 30 shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F "text=\"$1\"" | head -n 1 \
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
-  [ -n "$at" ] || fail "button '$1' not found"
+  if [ -z "$at" ]; then
+    echo "uiautomator: $said"
+    adbt 30 shell cat /sdcard/ui.xml | tr '>' '\n' | grep -oE '(text|content-desc|package)="[^"]+"' | sort | uniq -c
+    fail "button '$1' not found"
+  fi
   # shellcheck disable=SC2086
   set -- $at
   adbt 30 shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
@@ -99,6 +103,8 @@ adbt 120 wait-for-device || fail "emulator not reachable over adb"
 adbt 300 install --no-streaming -r "$APK" || fail "install failed"
 # The timer asks for this on the first start; the dialog would cover the glass.
 adbt 30 shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || fail "could not grant notifications"
+# Android explains full screen once per device, in a panel over the app.
+adbt 30 shell settings put secure immersive_mode_confirmations confirmed
 adbt 60 shell am start -W -n "$PKG/$ACTIVITY" || fail "am start failed"
 sleep 8
 
