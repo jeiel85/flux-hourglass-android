@@ -86,7 +86,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
 
     override fun onDrawFrame(gl: GL10?) {
         if (broken || !ready) return
-        val at = SystemClock.elapsedRealtimeNanos(); val dt = if (last == 0L) 0.016f else ((at - last) / 1e9f).coerceIn(0.001f, 0.25f)
+        val at = SystemClock.elapsedRealtimeNanos(); val dt = if (last == 0L) 0.016f else ((at - last) / 1e9f).coerceIn(0.001f, 1f)
         last = at; time = (time + dt) % 1800f
         val w = wish; val eager = !lazy
         scene.frame(dt, w, now, w.run.remaining(at / 1_000_000))
@@ -99,8 +99,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
 
     /** 초당 40장을 채우지 못하는 때가 이어지면 품을 한 단계 줄이고, 다음에도 그대로 쓴다. */
     private fun watch(dt: Float) {
-        if (dt > 0.2f) return
-        slow += dt; counted++; if (counted < 90) return
+        slow += dt; counted++; if (counted < 90 && slow < 3f) return
         val mean = slow / counted; slow = 0f; counted = 0; late = if (mean > 0.025f) late + 1 else 0
         if (late >= 2 && quality != Quality.entries.last()) {
             late = 0; quality = Quality.entries[quality.ordinal + 1]; prefs.edit().putInt("quality", quality.ordinal).apply()

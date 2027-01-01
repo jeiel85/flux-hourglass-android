@@ -77,14 +77,23 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
     /** 화면의 가로세로 비 */
     fun shape(w: Int, h: Int) { wide = w / h.toFloat().coerceAtLeast(1f) }
 
+    /**
+     * 한 장면만큼 흘린다. 초당 20장을 못 그리는 기기에서도 모래가 시계를 따라가도록 긴 장면은 잘라서 셈한다.
+     * 그보다 더 느리면 모래의 움직임은 놓쳐도 유리는 제때 돈다.
+     */
     fun frame(dt: Float, w: Wish, pose: Pose, remaining: Long) {
-        val step = dt.coerceIn(0.001f, 0.05f)
+        val n = ceil(dt / LONGEST).toInt().coerceIn(1, 5); val part = dt / n
+        for (i in n - 1 downTo 0) advance(part, w, pose, if (w.run.phase == Phase.RUNNING) min(remaining + (i * part * 1000).toLong(), w.run.total) else remaining)
+    }
+
+    private fun advance(dt: Float, w: Wish, pose: Pose, remaining: Long) {
+        val step = dt.coerceIn(0.001f, LONGEST)
         fun ease(a: Float, b: Float, rate: Float) = if (abs(b - a) < 1e-4f) b else a + (b - a) * (1 - exp(-step * rate))
         day = if (day < 0) (if (w.day) 1f else 0f) else ease(day, if (w.day) 1f else 0f, 5f)
         aside = if (first) w.aside else ease(aside, w.aside, 7f)
         room = pose.angle; leanX = ease(leanX, pose.leanX, 9f); leanY = ease(leanY, pose.leanY, 9f)
 
-        rotate(w, step)
+        rotate(w, dt)
         val turning = going < 1f
         val run = w.run; val flat = run.phase == Phase.PAUSED
         near = ease(near, if (flat) 1f else 0.55f, 5f); zoom = fit(turn, near) * (1 - 0.06f * (near - 0.55f) / 0.45f)
@@ -178,6 +187,8 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
     }
 
     companion object {
+        /** 모래를 한 번에 흘리는 가장 긴 시간(초). 더 길면 알갱이가 벽을 건너뛴다. */
+        private const val LONGEST = 0.05f
         /** 유리가 반 바퀴 도는 데 걸리는 시간(초) */
         const val TURN = 1.1f
         /** 재는 중에 모래가 느끼는 기울기의 끝. 65도 */

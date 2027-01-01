@@ -42,6 +42,17 @@ class SceneTest {
         play(3_000); assertEquals(Phase.DONE, run.phase); assertEquals(0, s.countIn(scene.upper)); assertEquals(s.count(), s.countIn(1 - scene.upper))
     }
 
+    /** 아주 느린 기기. 유리는 제때 뒤집히고, 위의 모래는 그래도 남은 시간이다. */
+    @Test fun slowDevicesKeepUpWithTheClock() {
+        for (frame in longArrayOf(100, 250, 900)) {
+            fun slowly(ms: Long, each: () -> Unit = {}) { var t = 0L; while (t < ms) { c.pass(frame); t += frame; run = run.due(c); scene.frame(frame / 1000f, Wish(run, setting, kind, way = way), pose, run.remaining(c.now)); each() } }
+            run = run.reset(); slowly(15_000); run = run.start(60_000, 1_100, c); slowly(3_000); assertTrue("${frame}ms마다 그릴 때 3초 뒤에 서 있다", upright())
+            var worst = 0; slowly(50_000) { val want = ceil(s.count() * (run.remaining(c.now) / run.total.toDouble())).toInt(); worst = maxOf(worst, abs(s.countIn(scene.upper) - want)) }
+            assertTrue("${frame}ms: 가장 크게 벌어진 알갱이 수 $worst / ${s.count()}", worst <= s.count() / 50)
+            slowly(12_000); assertEquals(Phase.DONE, run.phase); assertEquals("${frame}ms", 0, s.countIn(scene.upper))
+        }
+    }
+
     @Test fun shortTimersEndExactlyEmptyToo() {
         for (ms in longArrayOf(1_000, 3_000, 10_000)) { run = run.reset(); setting = ms; play(3_000); run = run.start(ms, 1_100, c); play(1_100 + ms - 200); assertEquals(Phase.RUNNING, run.phase); assertTrue(s.countIn(scene.upper) > 0); play(300); assertEquals(Phase.DONE, run.phase); assertEquals("$ms", 0, s.countIn(scene.upper)) }
     }
