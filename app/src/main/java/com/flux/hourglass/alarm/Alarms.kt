@@ -42,9 +42,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 Log.i("Hourglass", "알람 도착: 끝남=$ended 화면=${timer.visible} 상태=${run.phase} 어긋남=${SystemClock.elapsedRealtime() - run.endAt}ms")
                 if (ended && !timer.visible) Notices.ended(context, this) else if (run.phase == Phase.RUNNING) Alarms.set(context, run.endAt)
             }
-            PAUSE -> timer.pause()
+            // 끝난 뒤에 알람보다 먼저 눌렀으면 멈출 것이 없다. 끝났다고 알린다.
+            PAUSE -> if (timer.check()) { if (!timer.visible) Notices.ended(context, this) } else timer.pause()
             RESUME -> timer.resume(0)
-            HUSH -> Notices.quiet(context)
+            // 그 사이 밀어서 치웠으면 다시 띄우지 않는다.
+            HUSH -> if (Notices.ringing(context)) Notices.quiet(context)
             STOP -> { timer.reset(); Notices.clear(context) }
         }
     }

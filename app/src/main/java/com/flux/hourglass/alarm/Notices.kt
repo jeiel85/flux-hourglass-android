@@ -70,6 +70,9 @@ object Notices {
         NotificationManagerCompat.from(context).notify(ENDED, n); Log.i("Hourglass", "끝 알림을 띄움: $signal")
     }
 
+    /** 끝났다는 알림이 아직 떠 있는지 */
+    fun ringing(context: Context) = context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == ENDED }
+
     /** 끝났다는 것을 소리 없이 남긴다. 울리던 알림은 이것으로 바뀐다. */
     @Suppress("MissingPermission") fun quiet(context: Context) {
         val timer = Timer.of(context); if (timer.visible || timer.run.value.phase != Phase.DONE || !allowed(context)) return

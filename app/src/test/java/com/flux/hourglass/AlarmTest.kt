@@ -73,6 +73,11 @@ class AlarmTest {
         pass(60); ring(action = AlarmReceiver.HUSH); assertEquals("end_quiet", end().channelId)
     }
 
+    @Test fun anEndSwipedAwayDoesNotComeBack() { timer.start(60_000, 0); pass(60); ring(); notes.cancel(END); pass(60); ring(action = AlarmReceiver.HUSH); assertNull(end()) }
+
+    /** 끝난 뒤, 알람보다 먼저 알림의 멈춤을 눌렀다. */
+    @Test fun pausingTooLateStillAnnouncesTheEnd() { timer.start(60_000, 0); timer.hide(); pass(60); ring(dead = false, action = AlarmReceiver.PAUSE); assertEquals(Phase.DONE, timer.run.value.phase); assertNotNull(end()); assertNull(going()) }
+
     @Test fun theVisibleAppAnnouncesTheEndItself() { timer.start(5_000, 0); timer.show(); pass(5); ring(dead = false); assertNull(end()); assertEquals(Phase.DONE, timer.run.value.phase) }
 
     @Test fun anAlarmForAnOldRunIsIgnored() { timer.start(60_000, 0); pass(30); timer.pause(); ring(); assertNull(end()); assertEquals(Phase.PAUSED, timer.run.value.phase) }

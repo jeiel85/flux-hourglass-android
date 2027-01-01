@@ -85,7 +85,7 @@ class Scene(private val build: (Runnable) -> Unit = { it.run() }) {
      */
     fun frame(dt: Float, w: Wish, pose: Pose, remaining: Long) {
         val n = ceil(dt / LONGEST).toInt().coerceIn(1, 5); val part = dt / n
-        for (i in n - 1 downTo 0) advance(part, w, pose, if (w.run.phase == Phase.RUNNING) min(remaining + (i * part * 1000).toLong(), w.run.total) else remaining)
+        for (i in n - 1 downTo 0) advance(part, w, pose, if (w.run.phase == Phase.RUNNING) min(remaining + (i * part * 1000).toLong(), w.run.held) else remaining)
     }
 
     private fun advance(dt: Float, w: Wish, pose: Pose, remaining: Long) {

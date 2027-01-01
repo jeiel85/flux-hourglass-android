@@ -53,6 +53,14 @@ class SceneTest {
         }
     }
 
+    /** 느린 기기에서 짧은 타이머를 이어 재도 모래가 새로 쌓이지 않는다. */
+    @Test fun resumingAShortTimerSlowlyDoesNotRefillIt() {
+        fun slowly(ms: Long) { var t = 0L; while (t < ms) { c.pass(250); t += 250; run = run.due(c); scene.frame(0.25f, Wish(run, setting, kind, way = way), pose, run.remaining(c.now)) } }
+        setting = 5_000; play(3_000); run = run.start(5_000, 1_100, c); slowly(3_000); run = run.pause(c); slowly(6_000); assertEquals(0, s.flying())
+        // 유리가 서는 동안에는 아직 흐르지 않는다. 새로 쌓았다면 넘친 만큼이 한꺼번에 날린다.
+        run = run.resume(1_100, c); slowly(250); assertTrue("나는 알갱이 ${s.flying()}", s.flying() < 20)
+    }
+
     @Test fun shortTimersEndExactlyEmptyToo() {
         for (ms in longArrayOf(1_000, 3_000, 10_000)) { run = run.reset(); setting = ms; play(3_000); run = run.start(ms, 1_100, c); play(1_100 + ms - 200); assertEquals(Phase.RUNNING, run.phase); assertTrue(s.countIn(scene.upper) > 0); play(300); assertEquals(Phase.DONE, run.phase); assertEquals("$ms", 0, s.countIn(scene.upper)) }
     }
