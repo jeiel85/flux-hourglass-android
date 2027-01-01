@@ -32,9 +32,16 @@ void main() {
         float room = step(0., body.y); vec3 k = toPile(vec3(body.xy, 0)); float below = top1(k.x, room) - k.z, a = (hash(seed * 71.7 + float(gl_InstanceID) * 1.618) - .5) * PI;
         // 옮겨 심은 것끼리 거리가 같으면 동심원 띠가 보인다. 멀고 가까운 쪽으로도 몇 알씩 흩는다.
         seed = hash(seed * 33.1 + float(gl_InstanceID) * 3.7); float far = k.x + sign(k.x) * (hash(seed * 7.) - .5) * uGrain * 9.;
-        vec2 az = vec2(far * cos(a), abs(far) * sin(a)), up = -uDown;
-        g = vec3(middle(body.y) + vec2(up.y, -up.x) * az.x + up * (surface(az, room) - below), az.y); n = facing(az, room); shade = 1. - .62 * kind.w;
-        if (length(g.xz) > inner(g.y) - uGrain * .3 || g.y * body.y < 0.) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
+        vec2 az, up = -uDown;
+        for (int i = 0; i < 2; i++) {
+            az = vec2(far * cos(a), abs(far) * sin(a)); g = vec3(middle(body.y) + vec2(up.y, -up.x) * az.x + up * (surface(az, room) - below), az.y);
+            // 흩다가 유리 밖으로 나간 것은 안으로 접어 넣는다. 버리면 테두리에만 알갱이가 모자란다.
+            float over = length(g.xz) - inner(g.y) + uGrain * .4; if (over > 0.) far -= sign(far) * min(over * 2., uGrain * 10.); else break;
+        }
+        n = facing(az, room); shade = 1. - .62 * kind.w;
+        float edge = length(g.xz) - inner(g.y);
+        // 앞 유리에 눌린 속 알갱이는 옆면의 것(uPart 0)이 맡는다. 윗면의 빛을 받은 채로 비쳐 보이면 안 된다.
+        if (edge > -uGrain * .3 || g.y * body.y < 0. || (g.z > 0. && edge > -uGrain * 3. && below > uGrain * .7)) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
     } else {
         float wall = inner(body.y), z = sqrt(max(0., wall * wall - body.x * body.x));
         if (kind.w > 1.5) {
