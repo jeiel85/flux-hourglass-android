@@ -1,0 +1,12 @@
+<ko-KR>
+v2.0.2 — 느린 기기에서 멈추던 문제를 고쳤습니다
+
+고친 점
+• 느린 기기에서 앱을 열거나 모래시계를 뒤집을 때 화면이 멈추고 "응답하지 않음" 안내가 뜰 수 있던 문제를 고쳤습니다.
+</ko-KR>
+<en-US>
+v2.0.2 — No more freezing on slow devices
+
+Fixed
+• On slow devices, the app could freeze and show "isn't responding" when you opened it or flipped the glass.
+</en-US>

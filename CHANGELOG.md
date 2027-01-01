@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.2] — 2027-01-01
+
+### Fixed
+- **"Flux Hourglass isn't responding" on slow devices.** The glass was prepared in one go and then drawn without a pause, so the digits and buttons waited behind it for seconds. It is now prepared in small steps and rests between frames when the graphics chip falls behind. The preparation also measures the chip, and a very slow one gets a much coarser glass from the first frame. Devices that keep up draw as before.
+
+### Changed
+- The emulator check fails if the glass never appears, and records what each thread was waiting for when the app stops responding.
+
 ## [2.0.1] — 2027-01-01
 
 ### Fixed

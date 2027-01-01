@@ -54,27 +54,48 @@ class GlassRenderer(private val assets: AssetManager) {
     private var body = FloatArray(0); private val face = FloatArray(SKIN * SandSim.STRIDE); private var thick = ByteArray(0); private var thickBuffer = ByteBuffer.allocateDirect(1)
     private val high = FloatArray(2 * SandSim.TOPS); private val highBuffer = ByteBuffer.allocateDirect(high.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    /** 문맥이 새로 생길 때마다 부른다. 셰이더가 안 되는 기기에서는 예외를 낸다. */
+    /** 처음 그리기까지 남은 준비. 셰이더를 엮고 벽을 굽는 일은 느린 기기에서 몇 초씩 걸려, 한꺼번에 하면 그동안 앱의 글자까지 멈춘다. */
+    private val chores = ArrayDeque<() -> Unit>()
+    /** 벽을 굽는 데 걸린 시간(ns). 늘 같은 일이라 그래픽 장치의 빠르기를 잰 셈이 된다. 셰이더를 마저 엮느라 느린 첫 띠는 빼고 센다. */
+    var baking = 0L; private set
+
+    /** 문맥이 새로 생길 때마다 부른다. 이어서 [prepare]가 false를 줄 때까지 불러야 그릴 수 있다. */
     fun start() {
-        sand = 0; glow = 0; of = null; width = 0
+        sand = 0; glow = 0; of = null; width = 0; baking = 0
         val version = IntArray(2).also { glGetIntegerv(GL_MAJOR_VERSION, it, 0); glGetIntegerv(GL_MINOR_VERSION, it, 1) }; val extra = glGetString(GL_EXTENSIONS).orEmpty()
         deep = version[0] > 3 || version[0] == 3 && version[1] >= 2 || "EXT_color_buffer_half_float" in extra || "EXT_color_buffer_float" in extra
-        bed = program("quad.vert", "bed.frag"); grain = program("grain.vert", "grain.frag"); stage = program("quad.vert", "stage.frag"); bloom = program("quad.vert", "glow.frag")
         all = Crowd(); skin = Crowd(); none = IntArray(1).also { glGenVertexArrays(1, it, 0) }[0]
         dens = texture(GL_LINEAR); tops = texture(GL_LINEAR); glTexStorage2D(GL_TEXTURE_2D, 1, GL_R16F, SandSim.TOPS, 2)
-        glDisable(GL_BLEND); glDisable(GL_CULL_FACE); plaster = bakePlaster()
+        glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_SCISSOR_TEST)
+        chores.clear()
+        chores += { bed = program("quad.vert", "bed.frag") }; chores += { grain = program("grain.vert", "grain.frag") }
+        chores += { stage = program("quad.vert", "stage.frag") }; chores += { bloom = program("quad.vert", "glow.frag") }
+        chores += ::bakePlaster
     }
 
-    /** 벽의 결은 늘 같아서 한 번만 구워 둔다. 장면마다 셈하면 그리는 품의 큰 몫을 여기에 쓴다. */
-    private fun bakePlaster(): Int {
+    /** 남은 준비를 하나 한다. 남은 것이 없었으면 false. 셰이더가 안 되는 기기에서는 예외를 낸다. */
+    fun prepare(): Boolean { (chores.removeFirstOrNull() ?: return false)(); return true }
+
+    /** 준비하는 동안 보여 줄 빈 벽 */
+    fun blank() { glBindFramebuffer(GL_FRAMEBUFFER, 0); glClearColor(0.1f, 0.1f, 0.1f, 1f); glClear(GL_COLOR_BUFFER_BIT) }
+
+    /** 벽의 결은 늘 같아서 한 번만 구워 둔다. 장면마다 셈하면 그리는 품의 큰 몫을 여기에 쓴다. 굽는 일은 띠로 나누어 남은 준비에 넣는다. */
+    private fun bakePlaster() {
         val p = program("quad.vert", "plaster.frag"); val t = texture(GL_LINEAR_MIPMAP_NEAREST); val fbo = IntArray(1).also { glGenFramebuffers(1, it, 0) }
         for (k in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, k, GL_MIRRORED_REPEAT)
         glTexStorage2D(GL_TEXTURE_2D, 12, GL_R8, BAKED, BAKED)
         glBindFramebuffer(GL_FRAMEBUFFER, fbo[0]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0)
         check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "벽의 결을 구울 판을 만들지 못함" }
-        glViewport(0, 0, BAKED, BAKED); glBindVertexArray(none); glUseProgram(p.id); p.set("uRes", BAKED.toFloat(), BAKED.toFloat()); glDrawArrays(GL_TRIANGLES, 0, 3)
-        glGenerateMipmap(GL_TEXTURE_2D); glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(1, fbo, 0); glDeleteProgram(p.id)
-        return t
+        for (k in 0 until STRIPS) chores += {
+            val from = System.nanoTime()
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo[0]); glViewport(0, 0, BAKED, BAKED); glEnable(GL_SCISSOR_TEST); glScissor(0, k * (BAKED / STRIPS), BAKED, BAKED / STRIPS)
+            glBindVertexArray(none); glUseProgram(p.id); p.set("uRes", BAKED.toFloat(), BAKED.toFloat()); glDrawArrays(GL_TRIANGLES, 0, 3); glDisable(GL_SCISSOR_TEST); glFinish()
+            if (k > 0) baking += System.nanoTime() - from
+        }
+        chores += {
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t); glGenerateMipmap(GL_TEXTURE_2D)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(1, fbo, 0); glDeleteProgram(p.id); plaster = t
+        }
     }
 
     private fun texture(small: Int): Int {
@@ -100,7 +121,7 @@ class GlassRenderer(private val assets: AssetManager) {
 
     /** [asideBy]는 유리를 옆으로 비켜 세우는 거리(화면 너비의 몫). */
     fun draw(s: Scene, time: Float, asideBy: Float) {
-        val sim = s.sim ?: run { glBindFramebuffer(GL_FRAMEBUFFER, 0); glClearColor(0.1f, 0.1f, 0.1f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
+        val sim = s.sim ?: run { blank(); return }
         load(sim)
         val look = Look.of(s.kind); val w = width.toFloat(); val h = height.toFloat()
         val unit = unit(w, h) * s.zoom; val ex = w * (0.5f - asideBy * s.aside); val pitch = sim.pitch; val dw = sim.densityWidth(); val dh = sim.densityHeight()
@@ -156,7 +177,7 @@ class GlassRenderer(private val assets: AssetManager) {
     }
 
     companion object {
-        private const val SKIN = 12000; private const val BAKED = 2048
+        private const val SKIN = 12000; private const val BAKED = 2048; private const val STRIPS = 8
         /** 겉면의 알갱이 하나를 둘레에 몇 번 옮겨 심을지. 둘레를 다 채울 만큼 심되, 모두 10만을 넘지 않는다. */
         private fun copies(count: Int, pitch: Float) = min(1.32f / pitch, 100_000f / count.coerceAtLeast(1)).coerceAtLeast(16f).roundToInt()
         /** 번짐을 그리는 판의 크기 */
