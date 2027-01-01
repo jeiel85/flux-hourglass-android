@@ -37,6 +37,15 @@ jobs:
           VERSION_NAME="${GITHUB_REF_NAME#v}"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
+      # Robolectric은 시험이 도는 동안 안드로이드 jar를 재시도 없이 내려받아, 요청 하나만 실패해도
+      # 릴리스가 멈춥니다. Android CI가 main에 저장한 것을 꺼내 쓰기만 합니다(태그마다 쌓이지 않게).
+      - name: Restore Robolectric's Android jars
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/**/*.kt') }}
+          restore-keys: robolectric-
+
       - name: Run unit tests
         run: ./gradlew test
 
