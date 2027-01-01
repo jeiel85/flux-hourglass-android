@@ -47,15 +47,21 @@ fail() {
 # Output: a screenshot in smoke/, uploaded as an artifact.
 shot() { mkdir -p smoke; adbt 30 exec-out screencap -p > "smoke/$1.png" || true; }
 
-# Input: text shown on a button. Taps its centre.
+# Input: text shown on a button. Taps its centre. uiautomator now and then sees
+# no window at all on a slow emulator, so look again for a while.
 tap() {
-  local at said
-  said=$(adbt 60 shell uiautomator dump /sdcard/ui.xml 2>&1)
-  at=$(adbt 30 shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F "text=\"$1\"" | head -n 1 \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  local at said try
+  for try in 1 2 3 4 5 6 7 8; do
+    said=$(adbt 60 shell uiautomator dump /sdcard/ui.xml 2>&1)
+    adbt 30 shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' > ui.txt
+    at=$(grep -F "text=\"$1\"" ui.txt | head -n 1 \
+      | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+    [ -n "$at" ] && break
+    echo "Try $try: '$1' not on screen. uiautomator: $said"
+    sleep 3
+  done
   if [ -z "$at" ]; then
-    echo "uiautomator: $said"
-    adbt 30 shell cat /sdcard/ui.xml | tr '>' '\n' | grep -oE '(text|content-desc|package)="[^"]+"' | sort | uniq -c
+    grep -oE '(text|content-desc|package)="[^"]+"' ui.txt | sort | uniq -c
     fail "button '$1' not found"
   fi
   # shellcheck disable=SC2086
