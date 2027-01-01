@@ -20,11 +20,13 @@ function shot(data, o) {
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) say(v + '+' + f + ': ' + gl.getProgramInfoLog(p)); return p;
   };
   const bed = program('quad.vert', 'bed.frag'), grain = program('grain.vert', 'grain.frag'), stage = program('quad.vert', 'stage.frag');
-  const raw = bytes(data), dv = new DataView(raw.buffer), n = dv.getInt32(0, true), m = dv.getInt32(4, true), dw = dv.getInt32(8, true), dh = dv.getInt32(12, true), pitch = dv.getFloat32(16, true);
+  const raw = bytes(data), dv = new DataView(raw.buffer), n = dv.getInt32(0, true), m = dv.getInt32(4, true), dw = dv.getInt32(8, true), dh = dv.getInt32(12, true), pitch = dv.getFloat32(16, true), fall = dv.getFloat32(20, true), at0 = 24 + 1024;
   const buf = (at, len) => { const b = gl.createBuffer(), va = gl.createVertexArray(); gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, raw.subarray(at, at + len * 32), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16); return va; };
-  const all = buf(24, n), skin = buf(24 + n * 32, m), none = gl.createVertexArray();
+  const all = buf(at0, n), skin = buf(at0 + n * 32, m), none = gl.createVertexArray();
   const dens = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dens); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dw, dh, 0, gl.RED, gl.UNSIGNED_BYTE, raw.subarray(24 + (n + m) * 32)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, dw, dh, 0, gl.RED, gl.UNSIGNED_BYTE, raw.subarray(at0 + (n + m) * 32)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  const tops = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tops); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 128, 2, 0, gl.RED, gl.FLOAT, new Float32Array(raw.slice(24, at0).buffer));
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
   const q = o.q || 1, sw = Math.round(W * q), sh = Math.round(H * q);
   const sand = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sand); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(sw, sh))), deep ? gl.RGBA16F : gl.RGBA8, sw, sh);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -35,12 +37,12 @@ function shot(data, o) {
     gl.useProgram(p); const u = x => gl.getUniformLocation(p, x);
     gl.uniform2f(u('uRes'), w, h); gl.uniform4f(u('uEye'), w / 2, h / 2, unit * k, o.pitch ?? 0.17);
     gl.uniform2f(u('uTurn'), Math.cos(turn), Math.sin(turn)); gl.uniform2f(u('uRoom'), Math.cos(tilt + turn), Math.sin(tilt + turn)); gl.uniform2f(u('uLean'), o.lx || 0, o.ly || 0);
-    gl.uniform1f(u('uTime'), o.t || 3.3); gl.uniform1f(u('uGrain'), pitch * 1.12); gl.uniform4f(u('uDens'), 1 / (pitch * dw), 1 / (pitch * 0.8660254 * dh), 0.5 + 0.25 / dw, 0.5); gl.uniform1i(u('uDensity'), 1); gl.uniform1i(u('uKind'), o.kind || 0);
+    gl.uniform1f(u('uTime'), o.t || 3.3); gl.uniform1f(u('uGrain'), pitch * 1.12); gl.uniform4f(u('uDens'), 1 / (pitch * dw), 1 / (pitch * 0.8660254 * dh), 0.5 + 0.25 / dw, 0.5); gl.uniform1i(u('uDensity'), 1); gl.uniform1i(u('uTops'), 2); gl.uniform2f(u('uDown'), Math.sin(fall), -Math.cos(fall)); gl.uniform1i(u('uKind'), o.kind || 0);
     gl.uniform3fv(u('uHueA'), look.a); gl.uniform3fv(u('uHueB'), look.b); gl.uniform3fv(u('uHueC'), look.c); gl.uniform4fv(u('uWall'), room); return u;
   };
   gl.viewport(0, 0, sw, sh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.bindVertexArray(none); use(bed, sw, sh, q); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  let u = use(grain, sw, sh, q); gl.uniform4f(u('uStream'), Math.sin(tilt), -Math.cos(tilt), o.len ?? 0.6, o.flow ?? 0.5); const copies = 44;
+  let u = use(grain, sw, sh, q); gl.uniform4f(u('uStream'), Math.sin(tilt), -Math.cos(tilt), o.len ?? 0.6, o.flow ?? 0.5); const copies = Math.round(Math.max(16, Math.min(1.32 / pitch, 100000 / m)));
   gl.uniform1i(u('uPart'), 1); gl.bindVertexArray(skin); gl.drawArraysInstanced(gl.POINTS, 0, m, copies);
   gl.uniform1i(u('uPart'), 0); gl.bindVertexArray(all); gl.drawArrays(gl.POINTS, 0, n);
   if ((o.flow ?? 0.5) > 0) { gl.uniform1i(u('uPart'), 2); gl.bindVertexArray(none); gl.drawArrays(gl.POINTS, 0, 5200); }

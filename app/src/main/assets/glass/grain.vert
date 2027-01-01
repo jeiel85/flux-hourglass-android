@@ -1,8 +1,8 @@
 // 알갱이 하나를 점 하나로 세운다.
-// uPart 0: 유리 앞면에 닿은 알갱이와 나는 알갱이. 1: 겉면의 알갱이를 축 둘레로 돌려 심은 것. 2: 목에서 떨어지는 가는 줄기.
-layout(location = 0) in vec4 aBody;    // 자리, 빠르기(겉면은 바라보는 쪽)
+// uPart 0: 유리 앞면에 닿은 알갱이와 나는 알갱이. 1: 겉면의 알갱이를 둘레로 옮겨 심은 것. 2: 목에서 떨어지는 가는 줄기.
+layout(location = 0) in vec4 aBody;    // 자리, 빠르기
 layout(location = 1) in vec4 aKind;    // 씨앗, 움직인 정도, 식은 정도, 깊이
-uniform int uPart, uCopies;
+uniform int uPart;
 uniform vec4 uStream;                  // 떨어지는 쪽(유리 기준, 둘), 안 씀, 굵기
 flat out vec3 vHue, vGlow, vFace;
 flat out vec4 vShape;                  // 늘어난 방향(화면), 늘어난 비율, 반짝임
@@ -28,19 +28,20 @@ void main() {
         if (t > .08 && (dens(g.xy) > .45 || abs(g.x) > inner(g.y))) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
         run = uStream.xy * 5. * t + vec2(0, sign(uStream.y)) * .50; n = normalize(vec3(side * cos(a), sin(a) + .6)); size *= .56; kind = vec4(seed, 1., .999, 2.);
     } else if (uPart == 1) {
-        float a = (hash(seed * 71.7 + float(gl_InstanceID) * 1.618) - .5) * PI; if (body.x < 0.) a = PI - a;
-        float r = abs(body.x), c = cos(a), sn = sin(a); g = vec3(r * c, body.y, r * sn);
-        seed = hash(seed * 33.1 + float(gl_InstanceID) * 3.7); float out1 = body.z * sign(body.x); n = normalize(vec3(out1 * c, body.w, out1 * sn));
-        g.xz += (hash(seed * 7.) - .5) * uGrain; shade = 1. - .62 * kind.w;
-        g -= n * 0.;
+        // 겉면에서의 깊이는 그대로 두고, 같은 거리의 둘레 어딘가로 옮겨 그곳의 높이에 맞춘다.
+        float room = step(0., body.y); vec3 k = toPile(vec3(body.xy, 0)); float below = top1(k.x, room) - k.z, a = (hash(seed * 71.7 + float(gl_InstanceID) * 1.618) - .5) * PI;
+        // 옮겨 심은 것끼리 거리가 같으면 동심원 띠가 보인다. 멀고 가까운 쪽으로도 몇 알씩 흩는다.
+        seed = hash(seed * 33.1 + float(gl_InstanceID) * 3.7); float far = k.x + sign(k.x) * (hash(seed * 7.) - .5) * uGrain * 9.;
+        vec2 az = vec2(far * cos(a), abs(far) * sin(a)), up = -uDown;
+        g = vec3(middle(body.y) + vec2(up.y, -up.x) * az.x + up * (surface(az, room) - below), az.y); n = facing(az, room); shade = 1. - .62 * kind.w;
+        if (length(g.xz) > inner(g.y) - uGrain * .3 || g.y * body.y < 0.) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
     } else {
         float wall = inner(body.y), z = sqrt(max(0., wall * wall - body.x * body.x));
         if (kind.w > 1.5) {
             float k = hash(seed * 17.9) * 2. - 1.; g = vec3(body.xy, abs(body.x) < NECK * 1.6 ? k * NECK * .7 : k * z * .9); run = body.zw; n = normalize(vec3(k * .5, .3, .8));
         } else {
             // 앞 유리까지 모래가 찬 높이에서만 앞면에 붙인다. 솟은 더미의 몸통은 겉면 쪽이 맡는다.
-            float front = .5 * (dens(vec2(wall - uGrain * 2.5, body.y)) + dens(vec2(uGrain * 2.5 - wall, body.y)));
-            if (front < .5) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
+            if (buried(vec3(body.xy, z)) < 0.) { gl_Position = vec4(9); gl_PointSize = 1.; return; }
             g = vec3(body.xy, z - uGrain * .4 * hash(seed * 5.)); n = normalize(vec3(body.x, -(inner(body.y + .004) - inner(body.y - .004)) / .008 * wall, z + .02)); run = body.zw * .5;
         }
     }
@@ -50,7 +51,7 @@ void main() {
     vec3 f = vec3(hash(seed * 11.3) - .5, hash(seed * 23.9) - .5, hash(seed * 47.1) - .5) * 2.;
     vec3 m = normalize(n + f * .55); float lit = max(0., dot(m, l)), wrap = max(0., dot(n, l) * .72 + .28);
     // 움푹한 곳은 어둡다
-    if (uPart == 1) shade *= 1. - .45 * dens(g.xy + normalize(n.xy + 1e-4) * uGrain * 9.); else if (uPart == 0 && kind.w < 1.5) shade *= .66;
+    if (uPart == 1) shade *= 1. - .45 * smoothstep(-.9, .5, buried(g + n * uGrain * 9.) / (uGrain * 9.)); else if (uPart == 0 && kind.w < 1.5) shade *= .66;
     vec3 h = normalize(l + vec3(0, 0, 1)); float glint = pow(max(0., dot(normalize(n * .35 + f), h)), 90.) * 5. * step(.35, hash(seed * 3.77));
     vec3 hue = grainHue(seed); if (uPart != 1 && kind.w > 1.5 && uKind != 1) hue = mix(hue, uHueA * 1.05, .7);
     vHue = hue * (.085 + .62 * wrap + .95 * lit * wrap) * shade + vec3(1., .97, .92) * glint * wrap * shade * (uKind == 0 ? .8 : .25);

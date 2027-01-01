@@ -13,6 +13,8 @@ public final class SandSim {
     private static final int EMPTY = -1, WALL = -2;
     /** 가만히 있던 알갱이가 구르기 시작하는 기울기와, 구르던 알갱이가 멈추는 기울기(사인값). 둘이 달라서 더미가 쌓였다가 무너진다. */
     private static final float STAND = 0.60f, ROLL = 0.46f;
+    /** 여러 칸에 걸친 비탈이 버티는 기울기와 흐르다 멈추는 기울기(탄젠트). 32도와 25도. */
+    private static final float REST = 0.62f, FLOW = 0.47f;
     private static final float DRAG = 0.55f;
 
     public final int max;
@@ -31,6 +33,8 @@ public final class SandSim {
     private final int[] cell;
     private final byte[] side, run;
     private final boolean[] awake;
+    /** 깨어 있는 것과 나는 것의 명단, 그리고 알갱이가 명단의 몇째에 있는지. 뺄 때 뒤지지 않으려고 적어 둔다. */
+    private final int[] slot;
     private final int[] active; private int actives;
     private final int[] air; private int airs;
     private int count;
@@ -38,8 +42,8 @@ public final class SandSim {
 
     private final float[] lean = new float[12];
     private final int[] order = new int[12];
-    private float gx = 0, gy = -1, wokeX = 9, wokeY = 9;
-    private float carry;
+    private float gx = 0, gy = -1, wokeX = 0, wokeY = 0;
+    private float carry, since; private boolean slump, flowed;
     private int rnd = 0x2545F491;
     /** 이번 걸음에서 칸에 내려앉은 알갱이 수. 소리의 세기에 쓴다. */
     public int landed;
@@ -52,9 +56,9 @@ public final class SandSim {
         cols = (int) Math.ceil(2 * (Glass.WIDE + pitch) / pitch) + 8;
         rows = 2 * ((int) Math.ceil(Glass.END / rowH) + 4);
         grid = new int[cols * rows]; softSum = new int[grid.length]; softAll = new int[grid.length];
-        x =new float[max]; y = new float[max]; vx = new float[max]; vy = new float[max];
+        x = new float[max]; y = new float[max]; vx = new float[max]; vy = new float[max];
         seed = new float[max]; stir = new float[max]; heat = new float[max];
-        cell = new int[max]; side = new byte[max]; run = new byte[max]; awake = new boolean[max]; active = new int[max]; air = new int[max];
+        cell = new int[max]; side = new byte[max]; run = new byte[max]; awake = new boolean[max]; slot = new int[max]; active = new int[max]; air = new int[max];
         for (int p = 0; p < 2; p++) {
             // 30도 간격의 열두 방향. 짝수는 맞닿은 칸, 홀수는 그 사이로 한 칸 건너뛴 칸.
             int e = p == 0 ? 0 : 1;
@@ -64,7 +68,7 @@ public final class SandSim {
         int[] n = new int[2];
         for (int c = 0; c < grid.length; c++) {
             float cx = cx(c), cy = cy(c);
-            boolean in = Math.abs(cy) > Glass.GATE && Math.abs(cx) < Glass.inner(cy) - pitch * 0.42f;
+            boolean in = Math.abs(cy) > Glass.GATE && Math.abs(cx) < Math.min(Glass.inner(cy), Glass.inner(Math.abs(cy) + pitch * 0.4f)) - pitch * 0.42f;
             grid[c] = in ? EMPTY : WALL; if (in) n[cy > 0 ? 1 : 0]++;
         }
         for (int s = 0; s < 2; s++) {
@@ -137,17 +141,19 @@ public final class SandSim {
     }
 
     private void remove(int g) {
-        if (cell[g] >= 0) { wakeAround(cell[g]); grid[cell[g]] = EMPTY; drop(active, actives, g, true); } else drop(air, airs, g, false);
+        unlist(g); if (cell[g] >= 0) { wakeAround(cell[g]); grid[cell[g]] = EMPTY; }
         perSide[side[g]]--;
         int l = --count; if (l == g) return;
         x[g] = x[l]; y[g] = y[l]; vx[g] = vx[l]; vy[g] = vy[l]; seed[g] = seed[l]; stir[g] = stir[l]; heat[g] = heat[l]; side[g] = side[l]; run[g] = run[l]; awake[g] = awake[l]; cell[g] = cell[l];
-        if (cell[g] >= 0) { grid[cell[g]] = g; if (awake[g]) swap(active, actives, l, g); } else swap(air, airs, l, g);
+        slot[g] = slot[l];
+        if (cell[g] >= 0) { grid[cell[g]] = g; if (awake[g]) active[slot[g]] = g; } else air[slot[g]] = g;
     }
-    private void drop(int[] list, int n, int g, boolean act) {
-        if (act && !awake[g]) return;
-        for (int i = 0; i < n; i++) if (list[i] == g) { list[i] = list[n - 1]; if (act) { actives--; awake[g] = false; } else airs--; return; }
+    /** 들어 있는 명단에서 뺀다. 맨 끝의 것이 빈자리를 메운다. */
+    private void unlist(int g) {
+        int s = slot[g];
+        if (cell[g] < 0) { int m = air[--airs]; air[s] = m; slot[m] = s; }
+        else if (awake[g]) { awake[g] = false; int m = active[--actives]; active[s] = m; slot[m] = s; }
     }
-    private static void swap(int[] list, int n, int from, int to) { for (int i = 0; i < n; i++) if (list[i] == from) { list[i] = to; return; } }
 
     /** 방 [from]의 알갱이 [n]개를 목으로 내보낸다. 내보낸 수를 돌려준다. [force]면 목에서 먼 것도 데려온다. */
     public int release(int from, int n, boolean force) {
@@ -156,7 +162,7 @@ public final class SandSim {
             int g = grid[cells[i]]; if (g < 0) continue;
             unseat(g); pass(g, 1 - from); done++;
         }
-        if (force) for (int i = airs - 1; i >= 0 && done < n; i--) if (side[air[i]] == from) { int g = air[i]; airs--; air[i] = air[airs]; pass(g, 1 - from); done++; }
+        if (force) for (int i = airs - 1; i >= 0 && done < n; i--) if (side[air[i]] == from) { int g = air[i]; unlist(g); pass(g, 1 - from); done++; }
         return done;
     }
     private void pass(int g, int to) { perSide[side[g]]--; side[g] = (byte) to; perSide[to]++; fly(g); spout(g, to); heat[g] = 0.999f; }
@@ -200,8 +206,13 @@ public final class SandSim {
         if (gx * wokeX + gy * wokeY < 0.9996f) { wokeX = gx; wokeY = gy; wakeSurface(); }
         float f = (float) Math.exp(-dt * stirFade), h = (float) Math.exp(-dt * heatFade);
         for (int g = 0; g < count; g++) { stir[g] *= f; if (heat[g] < 1f) heat[g] *= h; }
-        carry += dt * 190 * Math.min(1.5f, 0.4f + 0.6f * pull); int n = (int) carry; carry -= n; n = Math.min(n, 14);
+        // 크게 무너지는 동안에는 더 자주 셈한다. 평소에는 가늘게 흐를 뿐이라 적게 셈해도 된다.
+        carry += dt * (slump ? 1400 : 190) * Math.min(1.5f, 0.4f + 0.6f * pull); int n = (int) carry; carry -= n; n = Math.min(n, 24);
         for (int i = 0; i < n; i++) settleStep();
+        slump = n > 0 && rolled > n * (slump ? 8 : 24);
+        // 아래쪽이 흘러내리면 멀리 위에서 잠든 알갱이 밑도 가팔라진다. 흐른 뒤에는 겉면을 한 번 더 깨워 본다.
+        since += dt; if (rolled > 0) flowed = true;
+        if (flowed && since > (actives == 0 ? 0.1f : 1f)) { flowed = false; since = 0; wakeSurface(); }
         fall(dt, 5.2f * pull);
         // 칸 사이를 뛰지 않고 미끄러지듯 따라가게 한다.
         float k = 1 - (float) Math.exp(-dt * 26), reach = pitch * 2.2f;
@@ -222,11 +233,11 @@ public final class SandSim {
             for (int k = 0; k < 12; k++) if (grid[c + o[k]] == EMPTY) { wake(g); break; }
         }
     }
-    private void wake(int g) { if (!awake[g]) { awake[g] = true; active[actives++] = g; run[g] = 0; } }
+    private void wake(int g) { if (!awake[g]) { awake[g] = true; slot[g] = actives; active[actives++] = g; run[g] = 0; } }
     private void wakeAround(int c) { int[] o = off[row(c) & 1]; for (int k = 0; k < 12; k++) { int g = grid[c + o[k]]; if (g >= 0) wake(g); } }
     private void seat(int g, int c) { cell[g] = c; grid[c] = g; }
-    private void unseat(int g) { int c = cell[g]; grid[c] = EMPTY; cell[g] = -1; if (awake[g]) { awake[g] = false; for (int i = 0; i < actives; i++) if (active[i] == g) { active[i] = active[--actives]; break; } } wakeAround(c); }
-    private void fly(int g) { cell[g] = -1; air[airs++] = g; }
+    private void unseat(int g) { int c = cell[g]; unlist(g); grid[c] = EMPTY; cell[g] = -1; wakeAround(c); }
+    private void fly(int g) { cell[g] = -1; slot[g] = airs; air[airs++] = g; }
 
     private void settleStep() {
         int d0 = order[0], d1 = order[1], d2 = order[2];
@@ -236,7 +247,7 @@ public final class SandSim {
             // 아래가 훤히 비었으면 떨어져 나온다.
             int a = c + o[d0];
             if (grid[a] == EMPTY && grid[c + o[d1]] == EMPTY && grid[c + o[d2]] == EMPTY && grid[a + off[row(a) & 1][d0]] == EMPTY && random() < 0.6f) {
-                grid[c] = EMPTY; cell[g] = -1; awake[g] = false; active[i] = active[--actives]; wakeAround(c); fly(g);
+                unseat(g); fly(g);
                 vx[g] = gx * 0.12f + (random() - 0.5f) * 0.08f; vy[g] = gy * 0.12f + (random() - 0.5f) * 0.08f; stir[g] = 1; continue;
             }
             boolean going = run[g] > 0;
@@ -249,11 +260,26 @@ public final class SandSim {
                 if (l < STAND && !going) { int[] q = off[row(n) & 1]; if (grid[n + q[d0]] != EMPTY && grid[n + q[d1]] != EMPTY) continue; }
                 float s = l + random() * 0.30f; if (s > score) { score = s; best = n; }
             }
+            if (best < 0) best = slide(g, c, going ? 4 + (int) (random() * 11) : 3 + (int) (random() * 4), random() < 0.5f ? 1 : -1, going);
+            // 잠들기 전에는 너비를 바꿔 가며 양쪽을 다 본다. 운 나쁘게 놓친 비탈이 가파른 채로 굳지 않게.
+            if (best < 0 && run[g] <= -5) for (int n = 3; best < 0 && n <= 15; n += n < 6 ? 1 : 3) { best = slide(g, c, n, 1, false); if (best < 0) best = slide(g, c, n, -1, false); }
             if (best >= 0) {
                 grid[c] = EMPTY; seat(g, best); wakeAround(c); run[g] = (byte) Math.min(5, Math.max(0, run[g]) + 1); rolled++; stir[g] = Math.min(1f, stir[g] + 0.12f);
-            } else if (--run[g] < -5) { run[g] = 0; awake[g] = false; active[i] = active[--actives]; }
+            } else if (--run[g] < -5) { run[g] = 0; unlist(g); }
             else if (run[g] > 1) run[g] = 1;
         }
+    }
+
+    /**
+     * [n]칸 옆([w]가 1이나 -1)까지 내다보고, 그 사이가 가파르면 내려앉을 칸을 고른다. 없으면 -1.
+     * 이웃 칸만 보면 비탈이 벌집의 방향(30도 간격)에만 맞춰져, 기울여도 더미가 걸려서 무너지지 않는다.
+     */
+    private int slide(int g, int c, int n, int w, boolean going) {
+        int best = -1; float ax = -gy * w * pitch, ay = gx * w * pitch, x0 = cx(c), y0 = cy(c);
+        for (int j = 1; j <= n; j++) if (grid[cellAt(x0 + ax * j, y0 + ay * j)] != EMPTY) return -1;
+        float x1 = x0 + ax * n, y1 = y0 + ay * n, far = n * pitch * 2.5f;
+        for (float d = rowH * 0.5f; d < far; d += rowH * 0.5f) { int q = cellAt(x1 + gx * d, y1 + gy * d); if (!ok(q, side[g])) break; best = q; }
+        return best >= 0 && (cx(best) - x0) * gx + (cy(best) - y0) * gy > n * pitch * (going ? FLOW : REST) ? best : -1;
     }
 
     private void fall(float dt, float pull) {
@@ -266,7 +292,7 @@ public final class SandSim {
                 float ox = px, oy = py; px += u * h; py += v * h;
                 // 목은 센 것만 지나간다. 되돌아가려는 알갱이는 막는다.
                 if (py * s < Glass.GATE * 0.2f) { py = s * Glass.GATE * 0.2f; if (v * s < 0) v = -v * 0.2f; if (Math.hypot(u, v) < 0.25f) { int c = free(px, s * Glass.GATE * 1.6f, side[g]); if (c >= 0) { sit = c; break; } } }
-                if (py * s > Glass.END - gap * 1.5f) { py = s * (Glass.END - gap * 1.5f); if (v * s > 0) { v = -v * 0.25f; u *= 0.7f; } }
+                if (py * s > Glass.END - gap * 1.5f) { py = s * (Glass.END - gap * 1.5f); if (v * s > 0) { v = -v * 0.25f; u *= 0.7f; } if (Math.hypot(u, v) < 0.16f) { int c = free(px, py, side[g]); if (c >= 0) { sit = c; break; } } }
                 float room = Glass.inner(py) - gap; if (room < 0) room = 0;
                 if (Math.abs(px) > room) {
                     float w = px > 0 ? 1 : -1, sl = Glass.slope(py), nl = (float) Math.sqrt(1 + sl * sl), nx = w / nl, ny = -sl / nl, dot = u * nx + v * ny;
@@ -283,7 +309,7 @@ public final class SandSim {
                 }
             }
             x[g] = px; y[g] = py; vx[g] = u; vy[g] = v;
-            if (sit >= 0) { air[i] = air[--airs]; seat(g, sit); wake(g); run[g] = 2; landed++; }
+            if (sit >= 0) { unlist(g); seat(g, sit); wake(g); run[g] = 2; landed++; }
         }
     }
 
@@ -302,7 +328,7 @@ public final class SandSim {
 
     /** 알갱이 하나에 실수 여덟: 자리 둘, 빠르기 둘, 씨앗, 움직인 정도, 식은 정도, 겉면에서의 깊이(0 겉, 1 속, 2 나는 중). */
     public static final int STRIDE = 8;
-    /** 겉면 알갱이 하나에 실수 여덟: 자리 둘, 겉면이 바라보는 쪽 둘, 씨앗, 움직인 정도, 식은 정도, 깊이. */
+    /** 겉면 알갱이 하나에 실수 여덟: 자리 둘, 빠르기 둘, 씨앗, 움직인 정도, 식은 정도, 깊이. */
     public int pack(float[] out) {
         for (int g = 0, i = 0; g < count; g++) {
             out[i++] = x[g]; out[i++] = y[g]; out[i++] = vx[g]; out[i++] = vy[g]; out[i++] = seed[g]; out[i++] = stir[g]; out[i++] = heat[g]; out[i++] = cell[g] < 0 ? 2 : 1;
@@ -317,12 +343,37 @@ public final class SandSim {
             int c = cell[g]; if (c < 0) continue; int deep = -1, at = c;
             for (int k = 0; k < layers; k++) { at += off[row(at) & 1][(k & 1) == 0 ? up : up2]; int w = grid[at]; if (w == EMPTY) { deep = k; break; } if (w == WALL) break; }
             if (deep < 0) continue;
-            float nx = 0, ny = 0; int span = 6;
-            for (int j = -span; j <= span; j += 2) for (int i = -span; i <= span; i += 2) { int q = c + j * cols + i; if (q < 0 || q >= grid.length) continue; int w = grid[q]; if (w == EMPTY) { nx += i; ny += j * 0.866f; } else if (w >= 0) { nx -= i; ny -= j * 0.866f; } }
-            float l = (float) Math.hypot(nx, ny); if (l < 1e-3f) { nx = -gx; ny = -gy; } else { nx = nx / l * 0.7f - gx * 0.3f; ny = ny / l * 0.7f - gy * 0.3f; }
-            int o = n * STRIDE; out[o] = x[g]; out[o + 1] = y[g]; out[o + 2] = nx; out[o + 3] = ny; out[o + 4] = seed[g]; out[o + 5] = stir[g]; out[o + 6] = heat[g]; out[o + 7] = deep / (float) layers; n++;
+            int o = n * STRIDE; out[o] = x[g]; out[o + 1] = y[g]; out[o + 2] = vx[g]; out[o + 3] = vy[g]; out[o + 4] = seed[g]; out[o + 5] = stir[g]; out[o + 6] = heat[g]; out[o + 7] = deep / (float) layers; n++;
         }
         return n;
+    }
+
+    /** 겉면 높이 그림의 너비와, 그 그림이 담는 범위(방 한가운데에서 양옆으로, 유리 단위). */
+    public static final int TOPS = 128; public static final float SPAN = 0.56f;
+    private final boolean[] known = new boolean[TOPS];
+    /**
+     * 방마다 모래 겉면의 높이를 잰다. 중력의 반대쪽을 위로 놓고, 방 한가운데(0, ±BELLY)에서 옆으로 떨어진 거리마다 하나씩.
+     * 그리는 쪽은 이것을 축 둘레로 이어 둥근 더미나 기운 겉면을 만든다.
+     * 모래가 없는 데는 겉면을 그 기울기대로 늘여 둔다. 둘레로 이을 때 한쪽에만 모래가 있어도 겉면이 끊기지 않는다.
+     */
+    public void tops(float[] out) {
+        for (int room = 0; room < 2; room++) {
+            float my = room == 0 ? -Glass.BELLY : Glass.BELLY, drop = rowH * 0.6f; int base = room * TOPS, from = -1, to = -1;
+            for (int i = 0; i < TOPS; i++) {
+                float a = ((i + 0.5f) / TOPS * 2 - 1) * SPAN, bx = -gy * a, by = my + gx * a; known[i] = false;
+                for (float h = SPAN; h > -SPAN; h -= drop) {
+                    float px = bx - gx * h, py = by - gy * h; if ((py > 0) != (room == 1) || Math.abs(px) > Glass.WIDE + pitch) continue;
+                    if (grid[cellAt(px, py)] >= 0) { out[base + i] = h + drop * 0.5f; known[i] = true; if (from < 0) from = i; to = i; break; }
+                }
+            }
+            if (from < 0) { java.util.Arrays.fill(out, base, base + TOPS, -9f); continue; }
+            for (int i = from + 1, last = from; i <= to; i++) if (known[i]) { for (int k = last + 1; k < i; k++) out[base + k] = out[base + last] + (out[base + i] - out[base + last]) * (k - last) / (i - last); last = i; }
+            for (int pass = 0; pass < 2; pass++) { float before = out[base + from]; for (int i = from + 1; i < to; i++) { float v = out[base + i]; out[base + i] = (before + 2 * v + out[base + i + 1]) * 0.25f; before = v; } }
+            // 유리에 닿는 끝 두어 칸은 들쭉날쭉해서 빼고, 겉면 전체의 기울기를 잰다.
+            int l = Math.min(from + 2, to), r = Math.max(to - 2, l); float lean = r - l < 6 ? 0 : (out[base + r] - out[base + l]) / (r - l);
+            for (int i = l - 1; i >= 0; i--) out[base + i] = out[base + i + 1] - lean;
+            for (int i = r + 1; i < TOPS; i++) out[base + i] = out[base + i - 1] + lean;
+        }
     }
 
     public int densityWidth() { return cols; }

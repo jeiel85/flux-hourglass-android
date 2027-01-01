@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 밤의 어두운 벽 -->
+    <color name="wall">#2E2E2D</color>
+</resources>

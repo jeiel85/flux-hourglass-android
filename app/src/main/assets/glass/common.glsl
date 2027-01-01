@@ -46,8 +46,22 @@ float partInner(vec2 g) { float t = abs(g.y); return t < BELLY ? abs(g.x) / inne
 float leanOuter(float y) { return clamp((outer(y + .002) - outer(y - .002)) / .004, -30., 30.); }
 float leanInner(float y) { return clamp((inner(y + .002) - inner(y - .002)) / .004, -30., 30.); }
 float dens(vec2 g) { return texture(uDensity, g * uDens.xy + uDens.zw).r; }
-// 한 장의 셈을 축 둘레로 돌려 만든 둥근 모래. 좌우가 다르면 그 사이를 잇는다.
-float dens3(vec3 p) { float r = length(p.xz); return mix(dens(vec2(-r, p.y)), dens(vec2(r, p.y)), .5 + .5 * p.x / max(r, 1e-4)); }
+// 모래의 겉면. 높이 그림(SandSim.tops)은 중력의 반대쪽을 위로 놓고 잰 것이다.
+// 좌우의 높이를 둘레를 따라 이으면 똑바로 섰을 때는 둥근 더미가, 기울었을 때는 기운 평면이 된다.
+uniform sampler2D uTops;
+uniform vec2 uDown;           // 모래가 떨어지는 쪽(유리 기준)
+float top1(float a, float room) { return texture(uTops, vec2(a / 1.12 + .5, room * .5 + .25)).r; }
+float surface(vec2 az, float room) { float r = length(az); return mix(top1(-r, room), top1(r, room), .5 + .5 * az.x / max(r, 1e-4)); }
+vec2 middle(float y) { return vec2(0, y > 0. ? BELLY : -BELLY); }
+// 방 한가운데에서 잰 자리: 옆, 앞뒤, 위
+vec3 toPile(vec3 p) { vec2 q = p.xy - middle(p.y), up = -uDown; return vec3(dot(q, vec2(up.y, -up.x)), p.z, dot(q, up)); }
+// 겉면 아래로 얼마나 들어와 있는지. 양수면 모래 속이다.
+float buried(vec3 p) { vec3 q = toPile(p); return surface(q.xy, step(0., p.y)) - q.z; }
+// 겉면이 바라보는 쪽
+vec3 facing(vec2 az, float room) {
+    const float e = .016; float a = surface(az + vec2(e, 0), room) - surface(az - vec2(e, 0), room), b = surface(az + vec2(0, e), room) - surface(az - vec2(0, e), room); vec2 up = -uDown;
+    return normalize(vec3(up * 2. * e - vec2(up.y, -up.x) * a, -b));
+}
 
 // 큰 창 하나와 맞은편의 가는 반사판. 방향은 방 기준.
 vec3 keyDir() { return normalize(vec3(-.62 + uLean.x * .5, .58 + uLean.y * .4, .53)); }

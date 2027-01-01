@@ -12,7 +12,9 @@
 
 set -u
 
-PKG=com.flux.hourglass
+# 시험판은 배포판 옆에 깔리도록 패키지 이름에 .debug가 붙는다. 액티비티의 클래스 이름은 그대로다.
+PKG=com.flux.hourglass.debug
+ACTIVITY=com.flux.hourglass.MainActivity
 APK=app/build/outputs/apk/debug/app-debug.apk
 
 # Input: seconds, then adb arguments. Output: adb's output and exit status, or
@@ -44,7 +46,7 @@ fail() {
 
 adbt 120 wait-for-device || fail "emulator not reachable over adb"
 adbt 300 install --no-streaming -r "$APK" || fail "install failed"
-adbt 60 shell am start -W -n "$PKG/$PKG.MainActivity" || fail "am start failed"
+adbt 60 shell am start -W -n "$PKG/$ACTIVITY" || fail "am start failed"
 sleep 5
 
 # Two tries: if the adb transport dropped but the emulator is still up, a fresh

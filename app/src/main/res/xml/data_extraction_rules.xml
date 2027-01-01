@@ -1,19 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 12부터의 백업과 기기 옮기기. 재고 있던 판과 기기에 맞춘 그리기 품은 옮기지 않는다. -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="timer_run.xml" />
+        <exclude domain="sharedpref" path="glass.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="timer_run.xml" />
+        <exclude domain="sharedpref" path="glass.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>
