@@ -44,10 +44,63 @@ fail() {
   exit 1
 }
 
+# Output: a screenshot in smoke/, uploaded as an artifact.
+shot() { mkdir -p smoke; adbt 30 exec-out screencap -p > "smoke/$1.png" || true; }
+
+# Input: text shown on a button. Taps its centre.
+tap() {
+  adbt 60 shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  local at
+  at=$(adbt 30 shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F "text=\"$1\"" | head -n 1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  [ -n "$at" ] || fail "button '$1' not found"
+  # shellcheck disable=SC2086
+  set -- $at
+  adbt 30 shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+
+# Why: the timer's promise is that the end is announced even when the app is
+# gone and the device is asleep. Only a real system can show that, so start the
+# default one-minute timer, kill the process, turn the screen off, force Doze,
+# and look for the notification.
+check_timer() {
+  adbt 30 logcat -d -s Glass:E AndroidRuntime:E | grep -E "Glass|FATAL" && fail "the glass could not be drawn"
+  shot 1-setup
+  tap "Flip"
+  sleep 6
+  shot 2-running
+  adbt 30 shell input keyevent KEYCODE_HOME
+  sleep 3
+  adbt 30 shell dumpsys notification --noredact | grep -q "channel=going" || fail "no time-left notification after leaving the app"
+  adbt 30 shell am kill "$PKG"
+  sleep 1
+  [ -z "$(adbt 30 shell pidof "$PKG" | tr -d '\r')" ] && echo "Process is gone." || echo "::warning::the process survived am kill"
+  adbt 30 shell input keyevent KEYCODE_SLEEP
+  adbt 30 shell dumpsys deviceidle force-idle
+  for _ in $(seq 1 30); do
+    sleep 3
+    if adbt 30 shell dumpsys notification --noredact | grep -q "channel=end_sound"; then
+      echo "The end was announced."
+      adbt 30 logcat -d -v time -s Hourglass:I Glass:I
+      adbt 30 shell dumpsys deviceidle unforce > /dev/null
+      adbt 30 shell input keyevent KEYCODE_WAKEUP
+      adbt 30 shell wm dismiss-keyguard
+      adbt 60 shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+      sleep 5
+      shot 3-done
+      return
+    fi
+  done
+  adbt 30 logcat -d -v time -s Hourglass:I
+  fail "the end was not announced within 90 s of a one-minute timer"
+}
+
 adbt 120 wait-for-device || fail "emulator not reachable over adb"
 adbt 300 install --no-streaming -r "$APK" || fail "install failed"
+# The timer asks for this on the first start; the dialog would cover the glass.
+adbt 30 shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || fail "could not grant notifications"
 adbt 60 shell am start -W -n "$PKG/$ACTIVITY" || fail "am start failed"
-sleep 5
+sleep 8
 
 # Two tries: if the adb transport dropped but the emulator is still up, a fresh
 # adb server rediscovers it (emulators are found by port scan) and the second
@@ -56,6 +109,7 @@ for attempt in 1 2; do
   pid=$(adbt 30 shell pidof "$PKG" | tr -d '\r')
   if [ -n "$pid" ]; then
     echo "App is running (pid $pid)."
+    check_timer
     exit 0
   fi
   [ "$attempt" = 2 ] && break

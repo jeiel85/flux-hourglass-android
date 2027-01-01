@@ -108,6 +108,14 @@ jobs:
           # diagnostics on failure; see the script's header.
           script: bash scripts/ci/smoke-launch.sh
 
+      - name: Upload smoke test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: smoke/*.png
+          if-no-files-found: ignore
+
       - name: Upload emulator crash data
         if: failure()
         uses: actions/upload-artifact@v4
