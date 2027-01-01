@@ -44,7 +44,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     @Volatile var kind = 0; private set
     private var broken = false; private var running = false; private var made = false
     private var last = 0L; private var time = 0f; @Volatile private var tick = 0L
-    /** 부탁한 장을 아직 그리기 시작하지 못했는지. 그리고 [free](System.nanoTime)까지는 다음 장을 부탁하지 않는다. */
+    /** 부탁한 장을 아직 그리기 시작하지 못했는지. 쉬어 가며 그릴 때는 다 그릴 때까지. 그리고 [free](System.nanoTime)까지는 다음 장을 부탁하지 않는다. */
     @Volatile private var waiting = false; @Volatile private var free = 0L; private var strain = 0; private var heavy = 0; private var quick = 0
     /** 한 장 그리기가 너무 무거운 기기. 아주 성기게 그린다. 잠깐 바빴던 것일 수도 있어 저장하지 않는다. [hold]는 판이 작아지기를 기다리는 동안이다. */
     @Volatile private var weak = false; private var hold = false
@@ -118,7 +118,13 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        val began = System.nanoTime(); val behind = if (waiting) began - tick else 0L; waiting = false
+        val began = System.nanoTime(); val behind = if (waiting) began - tick else 0L
+        // 쉬어 가며 그릴 때는 얼마나 쉴지([free]) 정해질 때까지 다음 장을 부탁받지 않는다. 먼저 받아 두면 쉬지 못하고 곧바로 이어 그린다.
+        val rests = !ready || strain >= STRAINED; waiting = rests
+        paint(began, behind); if (rests) waiting = false
+    }
+
+    private fun paint(began: Long, behind: Long) {
         if (broken || !sized) return
         if (!ready) { prepare(began); return }
         if (hold) { renderer.blank(); return }
