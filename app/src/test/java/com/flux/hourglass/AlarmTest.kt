@@ -94,7 +94,14 @@ class AlarmTest {
 
     @Test @Config(sdk = [31]) fun withoutExactAlarmsAnInexactOneIsSet() { ShadowAlarmManager.setCanScheduleExactAlarms(false); timer.start(60_000, 0); val a = next(); assertNotNull(a); assertTrue(a!!.isAllowWhileIdle) }
 
-    @Test fun finishedRunsAreForgottenOnceSeen() { timer.show(); timer.start(5_000, 0); pass(5); timer.check(); timer.hide(); Timer.forget(); assertEquals(Phase.SETUP, timer.run.value.phase) }
+    @Test fun finishedRunsAreForgottenOnceSeen() { timer.show(); timer.start(5_000, 0); pass(5); timer.check(); timer.touched(); timer.hide(); assertNull(end()); Timer.forget(); assertEquals(Phase.SETUP, timer.run.value.phase) }
+
+    @Test fun anEndNobodySawLeavesAQuietNote() {
+        // 끝을 알리는 동안 아무도 건드리지 않았고, 화면이 꺼졌다.
+        timer.show(); timer.start(5_000, 0); pass(5); timer.check(); timer.hide(); assertEquals("end_quiet", end().channelId); assertEquals(Phase.DONE, timer.run.value.phase)
+        // 돌아와서 열면 끝난 화면이 보이고, 다시 나가면 잊는다.
+        timer.show(); assertNull(end()); assertEquals(Phase.DONE, timer.run.value.phase); timer.hide(); assertNull(end()); assertEquals(Phase.SETUP, timer.run.value.phase)
+    }
 
     @Test fun settingsFromOneElevenCarryOver() = runBlocking {
         // 1.11.0이 쓰던 열쇠와 값 그대로

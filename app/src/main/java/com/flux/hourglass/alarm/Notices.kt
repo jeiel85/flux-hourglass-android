@@ -29,7 +29,7 @@ import kotlinx.coroutines.runBlocking
 
 /** 앱이 보이지 않을 때의 알림. 재는 동안에는 남은 시간을, 끝나면 소리와 함께 끝을 알린다. */
 object Notices {
-    private const val GOING = 1; private const val ENDED = 2; private const val RING = 60_000L
+    private const val GOING = 1; private const val ENDED = 2
 
     fun allowed(context: Context): Boolean =
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -66,11 +66,11 @@ object Notices {
         if (Build.VERSION.SDK_INT < 26) { if (signal == EndSignal.SOUND) b.setSound(sound(context), AudioManager.STREAM_ALARM); if (signal != EndSignal.QUIET) b.setVibrate(Chime.BEAT) }
         val n = b.build()
         // 치울 때까지 되풀이해 울리되 1분이 지나면 소리를 멈춘다.
-        if (Build.VERSION.SDK_INT >= 26 && signal != EndSignal.QUIET) { n.flags = n.flags or Notification.FLAG_INSISTENT; Chime.hush(context, RING) }
+        if (Build.VERSION.SDK_INT >= 26 && signal != EndSignal.QUIET) { n.flags = n.flags or Notification.FLAG_INSISTENT; Chime.hush(context, Chime.LAST) }
         NotificationManagerCompat.from(context).notify(ENDED, n); Log.i("Hourglass", "끝 알림을 띄움: $signal")
     }
 
-    /** 울리던 알림을 소리 없는 알림으로 바꾼다. 끝났다는 기록은 남는다. */
+    /** 끝났다는 것을 소리 없이 남긴다. 울리던 알림은 이것으로 바뀐다. */
     @Suppress("MissingPermission") fun quiet(context: Context) {
         val timer = Timer.of(context); if (timer.visible || timer.run.value.phase != Phase.DONE || !allowed(context)) return
         channels(context); val shown = NotificationManagerCompat.from(context); shown.cancel(ENDED)

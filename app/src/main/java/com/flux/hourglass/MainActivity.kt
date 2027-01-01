@@ -87,9 +87,11 @@ class MainActivity : ComponentActivity(), Deeds {
         LaunchedEffect(run) {
             left = timer.remaining(); val rings = before == Phase.RUNNING && run.phase == Phase.DONE; before = run.phase
             if (rings && timer.visible) { Log.i("Hourglass", "끝: 화면이 알림 ${habits.signal}, 어긋남 ${SystemClock.elapsedRealtime() - run.endAt}ms"); chime.ring(habits.signal) } else if (run.phase != Phase.DONE) chime.stop()
-            if (run.phase == Phase.RUNNING) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // 재는 동안과 끝을 알리는 1분 동안은 화면을 켜 둔다. 화면이 꺼지면 소리도 멎기 때문이다.
+            if (run.phase == Phase.RUNNING || rings) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             // 글자는 초가 바뀔 때만 새로 그리면 되지만, 끝은 그 장면에 바로 알아채야 한다.
             while (run.phase == Phase.RUNNING) { withFrameMillis { }; val now = timer.remaining(); if ((now + 999) / 1000 != (left + 999) / 1000 || now == 0L) left = now; if (timer.check()) break; delay(if (now > 1500) 60 else 4) }
+            if (rings) { delay(Chime.LAST); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
         LaunchedEffect(run.phase, habits.rustle) { rustle.play(habits.rustle && run.phase != Phase.PAUSED && timer.visible) }
         Box(Modifier.fillMaxSize()) {
@@ -152,7 +154,7 @@ class MainActivity : ComponentActivity(), Deeds {
     override fun change(h: Habits) { if (!h.flip) way = 1; model.change(h) }
     override fun change(s: SandboxSettings) = model.change(s)
     override fun settings(open: Boolean) { settings = open }
-    override fun touched() = chime.stop()
+    override fun touched() { chime.stop(); timer.touched() }
     override fun rub(x: Float, y: Float, vx: Float, vy: Float) = glass.rub(x, y, vx, vy)
     override fun openNotices() = open(if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     override fun openExact() { if (Build.VERSION.SDK_INT >= 31) open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }

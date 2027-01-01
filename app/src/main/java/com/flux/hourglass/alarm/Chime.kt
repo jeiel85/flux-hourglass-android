@@ -25,12 +25,14 @@ class Chime(private val context: Context) {
     fun ring(signal: EndSignal) {
         stop(); if (signal == EndSignal.QUIET) return
         if (signal == EndSignal.SOUND) player = play(context, true) {}
-        shake(context, 0); hand.postDelayed(::stop, 60_000)
+        shake(context, 0); hand.postDelayed(::stop, LAST)
     }
 
     fun stop() { hand.removeCallbacksAndMessages(null); player?.let { try { it.stop() } catch (_: IllegalStateException) { /* 이미 멈춤 */ }; it.release() }; player = null; context.getSystemService(Vibrator::class.java)?.cancel() }
 
     companion object {
+        /** 끝을 알리는 동안(ms) */
+        const val LAST = 60_000L
         val BEAT = longArrayOf(0, 90, 180, 90, 180, 260, 2400)
         private val LOUD = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 

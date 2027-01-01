@@ -20,6 +20,9 @@ class Timer(private val context: Context, private val clock: Clock = DeviceClock
     @Volatile var visible = false
         private set
 
+    /** 끝난 것을 사용자가 알아챘는지. 화면을 건드렸거나, 끝난 뒤에 앱을 열었으면 알아챈 것이다. */
+    private var seen = false
+
     fun remaining(): Long = state.value.remaining(clock.elapsed())
 
     fun start(duration: Long, lead: Long) = change { it.start(duration, lead, clock) }
@@ -32,16 +35,17 @@ class Timer(private val context: Context, private val clock: Clock = DeviceClock
 
     @Synchronized private fun change(step: (Run) -> Run) {
         val old = state.value; val new = step(old); if (new == old) return
-        store.save(new); state.value = new
+        store.save(new); state.value = new; if (new.phase == Phase.DONE) seen = false
         if (new.phase == Phase.RUNNING) Alarms.set(context, new.endAt) else Alarms.cancel(context)
         Notices.sync(context, this)
     }
 
-    fun show() { visible = true; Notices.clear(context) }
+    fun show() { visible = true; if (state.value.phase == Phase.DONE) seen = true; Notices.clear(context) }
+    fun touched() { if (state.value.phase == Phase.DONE) seen = true }
     fun hide() {
         visible = false
-        // 끝난 것을 보고 나갔으면 다음에는 새로 고르는 화면부터 연다.
-        if (state.value.phase == Phase.DONE) reset() else Notices.sync(context, this)
+        // 끝난 것을 보고 나갔으면 다음에는 새로 고르는 화면부터 연다. 아무도 못 본 채 화면이 꺼졌으면 끝났다는 알림을 남긴다.
+        if (state.value.phase != Phase.DONE) Notices.sync(context, this) else if (seen) reset() else Notices.quiet(context)
     }
 
     /** 기기를 다시 켰거나 앱을 새 판으로 바꾼 뒤 알람을 다시 건다. 끄고 있던 사이에 끝났으면 늦게라도 알린다. */
