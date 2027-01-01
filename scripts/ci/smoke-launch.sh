@@ -32,6 +32,20 @@ diagnose() {
   adbt 10 devices -l || true
   pgrep -af qemu-system || echo "emulator process is not running"
   adbt 30 logcat -d -t 300 '*:E' || echo "logcat unavailable (device unreachable)"
+  # "isn't responding" says nothing about why. The reason and the stacks of the
+  # app's threads are in the trace that Android wrote, readable only by root.
+  adbt 30 logcat -d -v time -s Glass:V Hourglass:V ActivityManager:E | tail -n 60 || true
+  adbt 30 shell dumpsys activity lastanr | head -n 30 || true
+  adbt 30 root > /dev/null 2>&1 && adbt 30 wait-for-device
+  local trace
+  trace=$(adbt 30 shell 'ls -t /data/anr 2>/dev/null' | tr -d '\r' | head -n 1)
+  if [ -n "$trace" ]; then
+    adbt 60 shell cat "/data/anr/$trace" > anr.txt
+    echo "--- $trace: $(grep -m 1 '^Subject' anr.txt)"
+    awk '/^"/ { on = /^"(main|RenderThread|GLThread|pool-|DefaultDisp)/; n = 0 } on && n++ < 28' anr.txt | head -n 190
+  else
+    echo "No ANR trace."
+  fi
   # The emulator has died without a word on stdout; the kernel log shows an
   # OOM kill or a KVM fault if that was the cause.
   sudo -n dmesg 2>/dev/null | tail -n 40 || true
