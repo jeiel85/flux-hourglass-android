@@ -32,7 +32,8 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     private val maker = Executors.newSingleThreadExecutor()
     private val renderer = GlassRenderer(context.assets)
     private val scene = Scene { maker.execute(it) }
-    private var quality = Quality.entries[prefs.getInt("quality", 0).coerceIn(0, Quality.entries.lastIndex)]
+    // 더워서 잠깐 느렸던 것일 수도 있어, 품을 줄인 지 하루가 지나면 한 단계 올려 다시 해 본다.
+    private var quality = Quality.entries[(prefs.getInt("quality", 0) - if (System.currentTimeMillis() - prefs.getLong("lowered", 0) in 0..DAY) 0 else 1).coerceIn(0, Quality.entries.lastIndex)]
     @Volatile private var wish = Wish(); @Volatile private var now = Pose()
     @Volatile private var ready = false
     @Volatile private var pace = Pace.BUSY; @Volatile private var gap = Pace.BUSY.soon; private var calmFrom = 0L
@@ -42,7 +43,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     @Volatile var kind = 0; private set
     private var broken = false; private var running = false; private var made = false
     private var last = 0L; private var time = 0f; private var tick = 0L
-    private var aimed = 0L; private var slow = 0f; private var counted = 0; private var late = 0
+    private var aimed = 0L; private var slow = 0f; private var summed = 0f; private var counted = 0; private var late = 0
 
     init {
         setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 0, 0, 0); preserveEGLContextOnPause = true
@@ -101,7 +102,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
         val at = SystemClock.elapsedRealtimeNanos(); val dt = if (last == 0L) 0.016f else ((at - last) / 1e9f).coerceIn(0.001f, if (gap < Pace.STILL.soon) 1f else 0.05f)
         last = at; time = (time + dt) % 1800f
         val w = wish
-        scene.frame(dt, w, now, w.run.remaining(at / 1_000_000))
+        scene.frame(dt, w, now, w.run.remaining(at / 1_000_000)); val sums = (SystemClock.elapsedRealtimeNanos() - at) / 1e9f
         rush = scene.rush; slide = scene.slide
         kind = scene.kind; renderer.draw(scene, time, asideBy())
         // 불씨는 가만히 있어도 일렁인다.
@@ -112,21 +113,25 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
             scene.kind == 3 -> Pace.EMBER
             else -> Pace.STILL
         }
-        watch(dt)
+        watch(dt, sums)
     }
 
-    /** 그리려던 장수의 셋에 둘을 채우지 못하는 때가 이어지면 품을 한 단계 줄이고, 다음에도 그대로 쓴다. */
-    private fun watch(dt: Float) {
-        val aim = gap; if (aim != aimed || aim >= Pace.STILL.soon) { aimed = aim; slow = 0f; counted = 0; return }
-        slow += dt; counted++; if (counted < 90 && slow < 3f) return
-        val mean = slow / counted; slow = 0f; counted = 0; late = if (mean > if (aim == Pace.BUSY.soon) 0.025f else 0.050f) late + 1 else 0
+    /**
+     * 그리려던 장수의 셋에 둘을 채우지 못하는 때가 이어지면 품을 한 단계 줄이고, 다음에도 그대로 쓴다.
+     * 모래가 크게 무너져 셈([sums]초)이 밀린 때는 치지 않는다. 그때는 성기게 그려도 빨라지지 않는다.
+     */
+    private fun watch(dt: Float, sums: Float) {
+        val aim = gap; if (aim != aimed || aim >= Pace.STILL.soon) { aimed = aim; slow = 0f; summed = 0f; counted = 0; return }
+        slow += dt; summed += sums; counted++; if (counted < 90 && slow < 3f) return
+        val mean = slow / counted; val sand = summed / counted; slow = 0f; summed = 0f; counted = 0
+        late = if (mean > (if (aim == Pace.BUSY.soon) 0.025f else 0.050f) && sand < mean * 0.4f) late + 1 else 0
         if (late >= 2 && quality != Quality.entries.last()) {
-            late = 0; quality = Quality.entries[quality.ordinal + 1]; prefs.edit().putInt("quality", quality.ordinal).apply()
-            Log.i("Glass", "한 장에 ${(mean * 1000).toInt()}ms라 ${quality}로 줄임"); post(::fit)
+            late = 0; quality = Quality.entries[quality.ordinal + 1]; prefs.edit().putInt("quality", quality.ordinal).putLong("lowered", System.currentTimeMillis()).apply()
+            Log.i("Glass", "한 장에 ${(mean * 1000).toInt()}ms(모래 셈 ${(sand * 1000).toInt()}ms)라 ${quality}로 줄임"); post(::fit)
         }
     }
 
     private fun fail(e: Exception) { broken = true; Log.e("Glass", "이 기기에서 유리를 그리지 못함", e); post(onFail) }
 
-    private companion object { const val FULL = 1260f; const val CALM = 7_000_000_000L }
+    private companion object { const val FULL = 1260f; const val CALM = 7_000_000_000L; const val DAY = 86_400_000L }
 }
