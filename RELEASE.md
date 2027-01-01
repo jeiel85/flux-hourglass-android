@@ -89,7 +89,7 @@ UI 변경이 있으면 Roborazzi 베이스라인을 재기록합니다.
 의미 있는 변경이면 `+0.1.0`, 패치면 `+0.0.1`. 이 값을 2.5단계의 `-Version`과
 2.6단계의 태그(`vX.Y.Z`)에 그대로 씁니다.
 
-`app/build.gradle.kts`의 fallback 리터럴(`"2.0.1"`)은 `-PVERSION_NAME` 없이
+`app/build.gradle.kts`의 fallback 리터럴(`"2.0.2"`)은 `-PVERSION_NAME` 없이
 빌드할 때만 쓰이는 값이라 매 릴리즈마다 바꿀 필요는 없지만, 헷갈리지
 않도록 최신 버전으로 맞춰두는 걸 권장합니다. `versionCode`를 특정 값으로
 강제해야 하는 예외 상황이면 `-PVERSION_CODE`(Gradle) 또는 `-VersionCode`

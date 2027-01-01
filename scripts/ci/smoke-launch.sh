@@ -98,6 +98,17 @@ notified() {
   return 1
 }
 
+# Input: seconds to wait. The glass is prepared bit by bit behind a blank wall;
+# an app that never gets past the wall would otherwise pass every other check.
+glass_ready() {
+  local until=$((SECONDS + $1))
+  while [ "$SECONDS" -lt "$until" ]; do
+    adbt 30 logcat -d -v time -s Glass:I | grep "그릴 준비를 마침" && return 0
+    sleep 2
+  done
+  return 1
+}
+
 # Why: the timer's promise is that the end is announced even when the app is
 # gone and the device is asleep. Only a real system can show that, so start the
 # default one-minute timer, kill the process, turn the screen off, force Doze,
@@ -108,6 +119,7 @@ check_timer() {
   tap "Flip"
   sleep 6
   shot 2-running
+  glass_ready 60 || fail "the glass was still a blank wall a minute after starting"
   adbt 30 shell input keyevent KEYCODE_HOME
   notified going 25 || fail "no time-left notification after leaving the app"
   adbt 30 shell am kill "$PKG"
