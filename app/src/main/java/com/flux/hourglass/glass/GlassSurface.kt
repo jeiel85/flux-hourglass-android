@@ -33,8 +33,7 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     private val maker = Executors.newSingleThreadExecutor()
     private val renderer = GlassRenderer(context.assets)
     private val scene = Scene { maker.execute(it) }
-    // 더워서 잠깐 느렸던 것일 수도 있어, 품을 줄인 지 하루가 지나면 한 단계 올려 다시 해 본다.
-    private var quality = Quality.entries[(prefs.getInt("quality", 0) - if (System.currentTimeMillis() - prefs.getLong("lowered", 0) in 0..DAY) 0 else 1).coerceIn(0, Quality.entries.lastIndex)]
+    private var quality = Quality.entries[prefs.getInt("quality", 0).coerceIn(0, Quality.entries.lastIndex)]
     @Volatile private var wish = Wish(); @Volatile private var now = Pose()
     @Volatile private var ready = false
     @Volatile private var pace = Pace.BUSY; @Volatile private var gap = Pace.BUSY.soon; private var calmFrom = 0L
@@ -52,6 +51,8 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
     private val heat = if (Build.VERSION.SDK_INT >= 29) PowerManager.OnThermalStatusChangedListener { s -> val now = s >= PowerManager.THERMAL_STATUS_SEVERE; if (now != hot) { hot = now; Log.i("Glass", "열 상태 $s"); fit() } } else null
 
     init {
+        // 잠깐 느렸던 것일 수도 있어, 품을 정한 지 하루가 지나면 한 단계 올려 다시 해 본다. 여전히 버거우면 watch가 도로 내린다.
+        if (quality != Quality.FINE && System.currentTimeMillis() - prefs.getLong("set", 0) !in 0..DAY) set(Quality.entries[quality.ordinal - 1])
         setEGLContextClientVersion(3); setEGLConfigChooser(8, 8, 8, 0, 0, 0); preserveEGLContextOnPause = true
         setRenderer(this); renderMode = RENDERMODE_WHEN_DIRTY
     }
@@ -140,11 +141,12 @@ class GlassSurface(context: Context, private val asideBy: () -> Float, private v
         val mean = slow / counted; val sand = summed / counted; slow = 0f; summed = 0f; counted = 0
         late = if (mean > (if (aim == Pace.BUSY.soon) 0.025f else 0.050f) && sand < mean * 0.4f) late + 1 else 0
         if (late >= 2 && quality != Quality.entries.last()) {
-            late = 0; quality = Quality.entries[quality.ordinal + 1]; prefs.edit().putInt("quality", quality.ordinal).putLong("lowered", System.currentTimeMillis()).apply()
+            late = 0; set(Quality.entries[quality.ordinal + 1])
             Log.i("Glass", "한 장에 ${(mean * 1000).toInt()}ms(모래 셈 ${(sand * 1000).toInt()}ms)라 ${quality}로 줄임"); post(::fit)
         }
     }
 
+    private fun set(q: Quality) { quality = q; prefs.edit().putInt("quality", q.ordinal).putLong("set", System.currentTimeMillis()).apply() }
     private fun fail(e: Exception) { broken = true; Log.e("Glass", "이 기기에서 유리를 그리지 못함", e); post(onFail) }
 
     private companion object { const val FULL = 1260f; const val CALM = 7_000_000_000L; const val DAY = 86_400_000L }
